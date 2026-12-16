@@ -28,7 +28,6 @@
       display: flex;
       overflow: hidden;
     }
-    /* Sidebar */
     .sidebar {
       width: 270px;
       background: var(--panel);
@@ -45,7 +44,6 @@
       justify-content: space-between;
       font-weight: 700;
       font-size: 1.05rem;
-      letter-spacing: 0.3px;
     }
     .brand span { color: var(--accent); }
     .btn {
@@ -55,7 +53,7 @@
       padding: 9px 12px;
       border-radius: 8px;
       cursor: pointer;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 600;
       transition: 0.15s;
     }
@@ -72,7 +70,6 @@
     .chat-item {
       padding: 9px 10px;
       border-radius: 8px;
-      background: transparent;
       border: 1px solid transparent;
       cursor: pointer;
       display: flex;
@@ -92,22 +89,10 @@
       white-space: nowrap;
       max-width: 195px;
     }
-    .del-chat {
-      color: var(--muted);
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-size: 0.85rem;
-    }
+    .del-chat { color: var(--muted); background: none; border: none; cursor: pointer; font-size: 0.85rem; }
     .del-chat:hover { color: var(--danger); }
 
-    /* Main Area */
-    .main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
       background: var(--panel);
       border-bottom: 1px solid var(--border);
@@ -115,7 +100,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       justify-content: space-between;
     }
     .controls-left, .controls-right {
@@ -130,7 +115,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 7px 10px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       outline: none;
     }
     select:focus, input:focus { border-color: var(--accent); }
@@ -138,11 +123,11 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 11px;
+      padding: 6px 11px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--panel-2);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
       user-select: none;
@@ -159,8 +144,6 @@
       background: var(--accent-2);
       display: inline-block;
     }
-
-    /* Settings Drawer */
     .settings-bar {
       display: none;
       background: #0f141e;
@@ -172,9 +155,8 @@
       font-size: 0.82rem;
     }
     .settings-bar.open { display: flex; }
-    .settings-bar input { width: 260px; }
+    .settings-bar input { width: 250px; }
 
-    /* Chat Feed */
     .messages {
       flex: 1;
       overflow-y: auto;
@@ -188,19 +170,8 @@
       .sidebar { position: fixed; z-index: 30; height: 100%; transform: translateX(-100%); }
       .sidebar.open { transform: translateX(0); }
     }
-    .msg {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-width: 100%;
-    }
-    .msg-header {
-      font-size: 0.78rem;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .msg { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+    .msg-header { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
     .msg-bubble {
       padding: 13px 16px;
       border-radius: 12px;
@@ -215,29 +186,15 @@
       max-width: 85%;
     }
     .msg.user .msg-header { justify-content: flex-end; }
-    .msg.assistant .msg-bubble {
-      background: var(--panel);
-      border: 1px solid var(--border);
-    }
-    .msg-bubble pre {
-      background: #090c10;
-      padding: 12px;
-      border-radius: 8px;
-      overflow-x: auto;
-      margin: 10px 0;
-      position: relative;
-    }
+    .msg.assistant .msg-bubble { background: var(--panel); border: 1px solid var(--border); }
+    .msg-bubble pre { background: #090c10; padding: 12px; border-radius: 8px; overflow-x: auto; margin: 10px 0; }
     .msg-bubble code { font-family: 'Consolas', monospace; font-size: 0.88rem; }
     .msg-bubble p { margin-bottom: 8px; }
     .msg-bubble p:last-child { margin-bottom: 0; }
     .msg-bubble ul, .msg-bubble ol { margin-left: 20px; margin-bottom: 8px; }
     .msg-bubble table { border-collapse: collapse; width: 100%; margin: 10px 0; }
     .msg-bubble th, .msg-bubble td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
-    .msg-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 4px;
-    }
+    .msg-actions { display: flex; gap: 8px; margin-top: 4px; }
     .mini-btn {
       background: transparent;
       border: 1px solid var(--border);
@@ -259,12 +216,7 @@
       margin-bottom: 8px;
     }
 
-    /* Composer */
-    .composer-wrap {
-      padding: 12px 14% 18px;
-      background: var(--bg);
-      border-top: 1px solid var(--border);
-    }
+    .composer-wrap { padding: 12px 14% 18px; background: var(--bg); border-top: 1px solid var(--border); }
     @media (max-width: 900px) { .composer-wrap { padding: 12px; } }
     .attachment-pill {
       display: none;
@@ -314,7 +266,6 @@
 </head>
 <body>
 
-  <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div>⚡ Nexus <span>Omni</span></div>
@@ -325,55 +276,54 @@
     <button class="btn" onclick="exportMarkdown()">⬇ Export Chat (.md)</button>
   </aside>
 
-  <!-- Main Workspace -->
   <main class="main">
     <header class="topbar">
       <div class="controls-left">
         <button class="icon-btn" onclick="toggleSidebar()" title="Chats">☰</button>
         <select id="modelSelect" title="Select AI Model">
-          <optgroup label="Recommended Multi-Provider">
-            <option value="auto">Auto (Best Available Model)</option>
-            <option value="gpt-4o">GPT-4o (OpenAI)</option>
-            <option value="gpt-4o-mini">GPT-4o Mini (Fast)</option>
-            <option value="claude-3.7-sonnet">Claude 3.7 Sonnet</option>
-            <option value="deepseek-r1">DeepSeek R1 (Reasoning)</option>
-            <option value="deepseek-v3">DeepSeek V3</option>
-            <option value="llama-3.3-70b">Llama 3.3 70B</option>
-            <option value="qwen-2.5-72b">Qwen 2.5 72B</option>
+          <optgroup label="Fast & Free Render Cloud Models">
+            <option value="gen.pollinations.ai:auto" selected>Pollinations Auto (Fast & Free)</option>
+            <option value="groq:openai/gpt-oss-120b">GPT-OSS 120B (Groq)</option>
+            <option value="cloudflare:meta/llama-3.3-70b-instruct-fp8-fast">Llama 3.3 70B (Cloudflare)</option>
+            <option value="nvidia:qwen/qwen4-35b-a3b">Qwen 4 35B (Nvidia)</option>
+            <option value="nvidia:moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro (Nvidia)</option>
+            <option value="perplexity:turbo">Perplexity Turbo (Web Search)</option>
+            <option value="deepinfra.com:deepseek-ai/DeepSeek-V3.2">DeepSeek V3.2 (DeepInfra)</option>
           </optgroup>
-          <optgroup label="Live Server Models (/v1/models)" id="liveModelsGroup"></optgroup>
+          <optgroup label="All Live Server Models (/v1/models)" id="liveModelsGroup"></optgroup>
         </select>
 
         <div class="toggle-pill active" id="webSearchToggle" onclick="toggleWebSearch()" title="Enable Live Web Search Grounding">
           🌐 Web Search: <span id="webSearchState">ON</span>
+        </div>
+
+        <div class="toggle-pill active" id="wakeBotToggle" onclick="toggleWakeBot()" title="Auto-pings Render every 10 mins so it never sleeps">
+          🤖 Wake Bot: <span id="wakeBotState">ON</span>
         </div>
       </div>
 
       <div class="controls-right">
         <span style="font-size:0.8rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
           <span class="status-dot" id="statusDot"></span>
-          <span id="statusText">gpt4free-9o7b</span>
+          <span id="statusText">Checking Render...</span>
         </span>
-        <button class="btn" onclick="refreshModels()" title="Reload models from /v1/models">↻ Models</button>
+        <button class="btn" onclick="wakeAndRefresh(true)" title="Wake Render & Reload Models">⚡ Wake / Sync</button>
         <button class="btn" onclick="toggleSettings()">⚙ Endpoint</button>
       </div>
     </header>
 
-    <!-- Endpoint & Key Configuration -->
     <div class="settings-bar" id="settingsBar">
       <label>Base URL:
         <input type="text" id="baseUrlInput" value="https://gpt4free-9o7b.onrender.com/v1" />
       </label>
-      <label>API Key:
-        <input type="password" id="apiKeyInput" value="nexus-g4f-secret" />
+      <label>API Key (optional):
+        <input type="password" id="apiKeyInput" value="" placeholder="Leave blank if public" />
       </label>
-      <button class="btn btn-primary" onclick="saveEndpointConfig()">Save & Reload Models</button>
+      <button class="btn btn-primary" onclick="saveEndpointConfig()">Save & Wake</button>
     </div>
 
-    <!-- Chat Feed -->
     <section class="messages" id="messages"></section>
 
-    <!-- Input Composer -->
     <footer class="composer-wrap">
       <div class="attachment-pill" id="attachmentPill">
         <span id="attachmentName"></span>
@@ -383,7 +333,7 @@
         <input type="file" id="fileInput" hidden onchange="handleFileAttach(event)" />
         <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach text/code/JSON/HTML file">📎</button>
         <button class="icon-btn" onclick="startVoiceInput()" title="Voice Input">🎙️</button>
-        <textarea id="promptInput" rows="1" placeholder="Ask anything across GPT-4o, Claude, DeepSeek, or Live Web Search..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <textarea id="promptInput" rows="1" placeholder="Ask anything across GPT-OSS 120B, Llama 3.3, Qwen, DeepSeek, or Live Web Search..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
         <button class="btn btn-primary" id="sendBtn" onclick="sendMessage()">Send</button>
       </div>
     </footer>
@@ -391,86 +341,116 @@
 
   <script>
     const DEFAULT_URL = "https://gpt4free-9o7b.onrender.com/v1";
-    const DEFAULT_KEY = "nexus-g4f-secret";
 
-    let config = JSON.parse(localStorage.getItem("nexus_omni_cfg") || "null") || {
+    let config = JSON.parse(localStorage.getItem("nexus_omni_cfg_v2") || "null") || {
       baseUrl: DEFAULT_URL,
-      apiKey: DEFAULT_KEY,
-      webSearch: true
+      apiKey: "",
+      webSearch: true,
+      wakeBot: true
     };
 
     let chats = JSON.parse(localStorage.getItem("nexus_omni_chats") || "[]");
     let activeChatId = chats[0]?.id || null;
     let attachedFile = null;
     let isGenerating = false;
+    let wakeInterval = null;
 
     document.getElementById("baseUrlInput").value = config.baseUrl;
-    document.getElementById("apiKeyInput").value = config.apiKey;
-    updateWebSearchUI();
+    document.getElementById("apiKeyInput").value = config.apiKey || "";
+    updatePillsUI();
 
     function saveState() {
-      localStorage.setItem("nexus_omni_cfg", JSON.stringify(config));
+      localStorage.setItem("nexus_omni_cfg_v2", JSON.stringify(config));
       localStorage.setItem("nexus_omni_chats", JSON.stringify(chats));
     }
 
-    function toggleSidebar() {
-      document.getElementById("sidebar").classList.toggle("open");
-    }
-
-    function toggleSettings() {
-      document.getElementById("settingsBar").classList.toggle("open");
-    }
+    function toggleSidebar() { document.getElementById("sidebar").classList.toggle("open"); }
+    function toggleSettings() { document.getElementById("settingsBar").classList.toggle("open"); }
 
     function toggleWebSearch() {
       config.webSearch = !config.webSearch;
-      updateWebSearchUI();
+      updatePillsUI();
       saveState();
     }
 
-    function updateWebSearchUI() {
-      const pill = document.getElementById("webSearchToggle");
-      const label = document.getElementById("webSearchState");
-      pill.classList.toggle("active", config.webSearch);
-      label.textContent = config.webSearch ? "ON" : "OFF";
+    function toggleWakeBot() {
+      config.wakeBot = !config.wakeBot;
+      updatePillsUI();
+      saveState();
+      setupWakeBot();
+    }
+
+    function updatePillsUI() {
+      document.getElementById("webSearchToggle").classList.toggle("active", config.webSearch);
+      document.getElementById("webSearchState").textContent = config.webSearch ? "ON" : "OFF";
+      document.getElementById("wakeBotToggle").classList.toggle("active", config.wakeBot);
+      document.getElementById("wakeBotState").textContent = config.wakeBot ? "ON" : "OFF";
     }
 
     function saveEndpointConfig() {
       config.baseUrl = document.getElementById("baseUrlInput").value.trim().replace(/\/$/, "");
       config.apiKey = document.getElementById("apiKeyInput").value.trim();
       saveState();
-      refreshModels();
+      wakeAndRefresh(true);
       toggleSettings();
     }
 
-    async function refreshModels() {
+    function getHeaders(includeJson = false) {
+      const h = {};
+      if (includeJson) h["Content-Type"] = "application/json";
+      if (config.apiKey) h["Authorization"] = `Bearer ${config.apiKey}`;
+      return h;
+    }
+
+    // Built-in Wake-Up Bot: pings Render every 10 minutes & auto-retries cold starts
+    function setupWakeBot() {
+      if (wakeInterval) clearInterval(wakeInterval);
+      if (!config.wakeBot) return;
+      wakeInterval = setInterval(() => {
+        wakeAndRefresh(false);
+      }, 10 * 60 * 1000); // every 10 minutes (Render sleeps after 15 mins)
+    }
+
+    async function wakeAndRefresh(showWaking = true) {
       const statusDot = document.getElementById("statusDot");
       const statusText = document.getElementById("statusText");
       const group = document.getElementById("liveModelsGroup");
-      statusText.textContent = "Loading models...";
-      try {
-        const res = await fetch(`${config.baseUrl}/models`, {
-          headers: { "Authorization": `Bearer ${config.apiKey}` }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const models = Array.isArray(data.data) ? data.data : [];
-        group.innerHTML = "";
-        models.slice(0, 120).forEach(m => {
-          const id = m.id || m;
-          const opt = document.createElement("option");
-          opt.value = id;
-          opt.textContent = id;
-          group.appendChild(opt);
-        });
-        statusDot.style.background = "#10b981";
-        statusText.textContent = `Live (${models.length} models)`;
-      } catch (err) {
+      if (showWaking) {
         statusDot.style.background = "#f59e0b";
-        statusText.textContent = "Waking Render / Presets Ready";
+        statusText.textContent = "Waking Render...";
       }
+
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const res = await fetch(`${config.baseUrl}/models`, {
+            headers: getHeaders(false)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const models = Array.isArray(data.data) ? data.data : [];
+          group.innerHTML = "";
+          models.slice(0, 150).forEach(m => {
+            const id = m.id || m;
+            const opt = document.createElement("option");
+            opt.value = id;
+            opt.textContent = id;
+            group.appendChild(opt);
+          });
+          const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          statusDot.style.background = "#10b981";
+          statusText.textContent = `Awake (${models.length} models • ${nowTime})`;
+          return true;
+        } catch (err) {
+          statusDot.style.background = "#f59e0b";
+          statusText.textContent = `Waking server (${attempt}/3)...`;
+          await new Promise(r => setTimeout(r, 8000));
+        }
+      }
+      statusDot.style.background = "#ef4444";
+      statusText.textContent = "Server sleeping - click Wake";
+      return false;
     }
 
-    // Lightweight live search context helper (runs alongside g4f web_search)
     async function fetchLiveWebContext(query) {
       try {
         const istNow = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" });
@@ -483,14 +463,12 @@
         ]);
 
         let snippets = [`Current IST Date/Time: ${istNow}`];
-
         if (ddgRes.status === "fulfilled" && ddgRes.value?.AbstractText) {
           snippets.push(`DuckDuckGo Summary (${ddgRes.value.Heading}): ${ddgRes.value.AbstractText}`);
         }
         if (wikiRes.status === "fulfilled" && wikiRes.value?.query?.search?.length) {
           wikiRes.value.query.search.forEach(item => {
-            const clean = item.snippet.replace(/<[^>]+>/g, "");
-            snippets.push(`Wikipedia [${item.title}]: ${clean}`);
+            snippets.push(`Wikipedia [${item.title}]: ${item.snippet.replace(/<[^>]+>/g, "")}`);
           });
         }
         return snippets.join("\n");
@@ -500,11 +478,7 @@
     }
 
     function newChat() {
-      const chat = {
-        id: Date.now().toString(),
-        title: "New Conversation",
-        messages: []
-      };
+      const chat = { id: Date.now().toString(), title: "New Conversation", messages: [] };
       chats.unshift(chat);
       activeChatId = chat.id;
       saveState();
@@ -544,8 +518,8 @@
           <div style="margin:auto;text-align:center;max-width:540px;color:var(--muted);">
             <h2 style="color:var(--text);margin-bottom:8px;">⚡ Nexus Omni Studio</h2>
             <p style="font-size:0.92rem;line-height:1.5;">
-              Connected to <b>${escapeHtml(config.baseUrl)}</b>.<br/>
-              Switch between <b>GPT-4o, Claude 3.7 Sonnet, DeepSeek R1, Llama 3.3</b>, and toggle <b>🌐 Web Search</b> for real-time grounded answers.
+              Connected to <b>${escapeHtml(config.baseUrl)}</b> with <b>🤖 Wake Bot</b> active.<br/>
+              Chat across <b>Pollinations, Groq GPT-OSS 120B, Llama 3.3 70B, Qwen 4, Kimi K3</b> & <b>🌐 Live Web Search</b>.
             </p>
           </div>
         `;
@@ -589,10 +563,7 @@
       if (!activeChatId) newChat();
       const chat = chats.find(c => c.id === activeChatId);
 
-      const displayPrompt = attachedFile
-        ? `📄 [${attachedFile.name}]\n${rawText}`
-        : rawText;
-
+      const displayPrompt = attachedFile ? `📄 [${attachedFile.name}]\n${rawText}` : rawText;
       const fullUserPrompt = attachedFile
         ? `Attached File (${attachedFile.name}):\n\`\`\`\n${attachedFile.content.slice(0, 28000)}\n\`\`\`\n\nUser Question: ${rawText || "Analyze this file."}`
         : rawText;
@@ -636,19 +607,28 @@
           });
         }
 
-        const res = await fetch(`${config.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${config.apiKey}`
-          },
-          body: JSON.stringify({
-            model: selectedModel,
-            messages: apiMessages,
-            web_search: useSearch,
-            stream: true
-          })
-        });
+        // Auto-retry once if Render was cold-starting
+        let res;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            res = await fetch(`${config.baseUrl}/chat/completions`, {
+              method: "POST",
+              headers: getHeaders(true),
+              body: JSON.stringify({
+                model: selectedModel,
+                messages: apiMessages,
+                web_search: useSearch,
+                stream: true
+              })
+            });
+            break;
+          } catch (netErr) {
+            if (attempt === 2) throw netErr;
+            assistantMsg.content = "_🤖 Wake Bot is waking Render server (takes ~30s on cold start)..._";
+            renderMessages();
+            await new Promise(r => setTimeout(r, 12000));
+          }
+        }
 
         if (!res.ok) {
           const errText = await res.text();
@@ -691,10 +671,10 @@
         }
 
         if (!assistantMsg.content.trim()) {
-          assistantMsg.content = "No text returned by this provider. Try switching the model dropdown to `auto` or `gpt-4o-mini`.";
+          assistantMsg.content = "No text returned by this provider. Try switching to `Pollinations Auto` or `GPT-OSS 120B (Groq)`.";
         }
       } catch (err) {
-        assistantMsg.content = `**Request Error:** ${err.message}\n\n*Tip: If Render just woke up from sleep, click Send again in 5 seconds or switch the model to \`auto\`.*`;
+        assistantMsg.content = `**Request Error:** ${err.message}\n\n*Click **⚡ Wake / Sync** in the top bar and try again.*`;
       } finally {
         assistantMsg.time = `${((performance.now() - startTime) / 1000).toFixed(2)}s`;
         isGenerating = false;
@@ -777,7 +757,8 @@
 
     if (!chats.length) newChat();
     else { renderChatList(); renderMessages(); }
-    refreshModels();
+    wakeAndRefresh(true);
+    setupWakeBot();
   </script>
 </body>
 </html>
