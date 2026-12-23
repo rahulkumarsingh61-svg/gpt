@@ -471,10 +471,13 @@
             <option value="gemini-v1beta:gemini-3.6-flash">Gemini 3.6 Flash</option>
             <option value="gemini-v1beta:gemini-3.5-flash-lite">Gemini 3.5 Flash Lite</option>
           </optgroup>
-          <optgroup label="Photo & Video Models">
-            <option value="nano-banana-3">Nano Banana 3 (Photo)</option>
-            <option value="gemini-2.0-flash-exp-image-generation">Gemini Image Gen (Photo)</option>
-            <option value="omni">Omni (Photo / Video)</option>
+          <optgroup label="Photo Gen (G4F /v1/images/generations)">
+            <option value="auto">Auto Free Image Model (Recommended)</option>
+            <option value="flux">Flux (Free Image)</option>
+            <option value="sdxl-turbo">SDXL Turbo (Fast Image)</option>
+          </optgroup>
+          <optgroup label="Video Gen">
+            <option value="omni">Omni (Video)</option>
             <option value="veo-2">Veo 2 (Video)</option>
           </optgroup>
         </select>
@@ -508,7 +511,7 @@
 
       <div class="mode-tabs">
         <button class="mode-tab active" data-mode="chat">Chat</button>
-        <button class="mode-tab" data-mode="image">Photo (Nano Banana 3)</button>
+        <button class="mode-tab" data-mode="image">Photo (G4F Free)</button>
         <button class="mode-tab" data-mode="video">Video (Omni / Veo)</button>
       </div>
 
@@ -524,7 +527,7 @@
   </div>
 
   <script>
-    // Exclusively uses your Cloudflare Worker Gemini endpoint
+    // Exclusively uses your Cloudflare Worker endpoint (no Pollinations AI)
     const API_BASE = "https://nexus-api.rahulkumarsingh61.workers.dev/v1";
 
     const sidebar = document.getElementById("sidebar");
@@ -567,11 +570,11 @@
         tab.classList.add("active");
         currentMode = tab.dataset.mode;
         if (currentMode === "image") {
-          modelSelect.value = "nano-banana-3";
-          promptInput.placeholder = "Describe the photo to generate with Nano Banana 3...";
+          modelSelect.value = "auto";
+          promptInput.placeholder = "Describe the photo to generate via G4F...";
         } else if (currentMode === "video") {
           modelSelect.value = "omni";
-          promptInput.placeholder = "Describe the video scene to generate with Omni...";
+          promptInput.placeholder = "Describe the video scene to generate...";
         } else {
           modelSelect.value = "gemini-2.5-flash";
           promptInput.placeholder = "Ask Gemini anything...";
@@ -596,8 +599,8 @@
           {
             role: "assistant",
             type: "text",
-            meta: "Nexus AI Studio • Gemini Only",
-            content: "Welcome! Connected directly to your **Gemini** backend.\n\n* Choose any **Gemini** chat model on the left\n* Switch to **Photo (Nano Banana 3)** or **Video (Omni / Veo)** above\n* Toggle **Google Search Grounding** & **Typewriter Effect** anytime"
+            meta: "Nexus AI Studio • Option 1 (G4F Direct)",
+            content: "Welcome! Connected directly to your **Gemini & G4F** backend (no Pollinations AI).\n\n* **Chat:** Choose any Gemini model on the left\n* **Photo:** Uses your G4F `/v1/images/generations` endpoint with auto free selection\n* **Toggle:** Google Search Grounding & Typewriter Effect anytime"
           }
         ]
       });
@@ -634,12 +637,10 @@
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
-    // Rich Markdown Renderer for clean, readable AI answers
     function renderMarkdown(raw) {
       const codeBlocks = [];
       let text = escapeHtml(raw);
 
-      // Extract fenced code blocks first
       text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
         const idx = codeBlocks.length;
         codeBlocks.push(`<pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>${code.trim()}</code></pre>`);
@@ -667,14 +668,8 @@
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
+        if (!line) { closeLists(); closeTable(); continue; }
 
-        if (!line) {
-          closeLists();
-          closeTable();
-          continue;
-        }
-
-        // Tables
         if (line.startsWith("|") && line.endsWith("|")) {
           closeLists();
           const cells = line.slice(1, -1).split("|").map(c => c.trim());
@@ -690,28 +685,22 @@
           closeTable();
         }
 
-        // Headings
         if (line.startsWith("### ")) { closeLists(); out.push(`<h3>${inline(line.slice(4))}</h3>`); continue; }
         if (line.startsWith("## "))  { closeLists(); out.push(`<h2>${inline(line.slice(3))}</h2>`); continue; }
         if (line.startsWith("# "))   { closeLists(); out.push(`<h1>${inline(line.slice(2))}</h1>`); continue; }
         if (line === "---")          { closeLists(); out.push(`<hr>`); continue; }
 
-        // Blockquotes
         if (line.startsWith("&gt; ")) {
           closeLists();
           out.push(`<blockquote>${inline(line.slice(5))}</blockquote>`);
           continue;
         }
-
-        // Unordered list
         if (/^[-*]\s+/.test(line)) {
           if (inOl) { out.push("</ol>"); inOl = false; }
           if (!inUl) { out.push("<ul>"); inUl = true; }
           out.push(`<li>${inline(line.replace(/^[-*]\s+/, ""))}</li>`);
           continue;
         }
-
-        // Ordered list
         if (/^\d+\.\s+/.test(line)) {
           if (inUl) { out.push("</ul>"); inUl = false; }
           if (!inOl) { out.push("<ol>"); inOl = true; }
@@ -720,11 +709,7 @@
         }
 
         closeLists();
-        if (/^@@CODE_\d+@@$/.test(line)) {
-          out.push(line);
-        } else {
-          out.push(`<p>${inline(line)}</p>`);
-        }
+        out.push(/^@@CODE_\d+@@$/.test(line) ? line : `<p>${inline(line)}</p>`);
       }
 
       closeLists();
@@ -750,7 +735,7 @@
       if (msg.type === "image") {
         html += `<div class="ai-content">${renderMarkdown(msg.content)}</div>
           <img src="${msg.url}" alt="Generated photo" loading="lazy" />
-          <a class="media-btn" href="${msg.url}" target="_blank" rel="noopener noreferrer">Open / Download Photo</a>`;
+          <a class="media-btn" href="${msg.url}" target="_blank" rel="noopener noreferrer" download="nexus-photo.png">Open / Download Photo</a>`;
       } else if (msg.type === "video") {
         html += `<div class="ai-content">${renderMarkdown(msg.content)}</div>
           <video src="${msg.url}" controls autoplay loop muted playsinline></video>
@@ -764,7 +749,6 @@
       return div;
     }
 
-    // Smooth Typewriter Effect
     function typewriteMessage(targetEl, fullText) {
       return new Promise((resolve) => {
         if (!typewriterToggle.checked) {
@@ -828,22 +812,79 @@
       saveState();
 
       const model = modelSelect.value;
+
+      // OPTION 1: Photo Generation via G4F /v1/images/generations
+      if (currentMode === "image") {
+        const metaLabel = `Image Gen (${model}) • G4F Direct`;
+        const loadingEl = createMessageEl({
+          role: "assistant",
+          type: "text",
+          meta: metaLabel,
+          content: "Generating image via your G4F backend..."
+        });
+
+        try {
+          const payload = { prompt, n: 1 };
+          if (model !== "auto") payload.model = model;
+
+          const res = await fetch(`${API_BASE}/images/generations`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+
+          const imgUrl =
+            data?.data?.[0]?.url ||
+            (data?.data?.[0]?.b64_json ? `data:image/png;base64,${data.data[0].b64_json}` : null);
+
+          if (!imgUrl) throw new Error("No image URL returned from /v1/images/generations.");
+
+          loadingEl.remove();
+          const aiMsg = {
+            role: "assistant",
+            type: "image",
+            meta: metaLabel,
+            content: `Generated photo for: **${prompt}**`,
+            url: imgUrl
+          };
+          chat.messages.push(aiMsg);
+          createMessageEl(aiMsg);
+        } catch (err) {
+          loadingEl.remove();
+          const errMsg = {
+            role: "assistant",
+            type: "text",
+            error: true,
+            meta: "Image Gen Error",
+            content: `**Error:** ${err.message}`
+          };
+          chat.messages.push(errMsg);
+          createMessageEl(errMsg);
+        } finally {
+          saveState();
+          sendBtn.disabled = false;
+        }
+        return;
+      }
+
+      // Chat & Video Mode via /v1/chat/completions
       const metaLabel = `${model}${searchToggle.checked ? " • Search Grounded" : ""}`;
       const loadingEl = createMessageEl({
         role: "assistant",
         type: "text",
         meta: metaLabel,
-        content: currentMode === "chat" ? "Thinking..." : "Generating media..."
+        content: currentMode === "video" ? "Sending video request..." : "Thinking..."
       });
 
       try {
-        const systemPrompt = currentMode === "image"
-          ? "Generate a photo matching the user's description and return the direct image URL."
-          : currentMode === "video"
-            ? "Generate a video matching the user's description and return the direct video URL."
-            : searchToggle.checked
-              ? "You are a helpful AI assistant with Google Search grounding enabled. Format answers clearly using headings, short bullet points, and tables when helpful. Cite web sources cleanly."
-              : "You are a helpful AI assistant. Format answers clearly using headings, short bullet points, and tables when helpful.";
+        const systemPrompt = currentMode === "video"
+          ? "Generate a video matching the user's description and return the direct video URL."
+          : searchToggle.checked
+            ? "You are a helpful AI assistant with Google Search grounding enabled. Format answers clearly using headings, short bullet points, and tables when helpful. Cite web sources cleanly."
+            : "You are a helpful AI assistant. Format answers clearly using headings, short bullet points, and tables when helpful.";
 
         const res = await fetch(`${API_BASE}/chat/completions`, {
           method: "POST",
@@ -865,17 +906,12 @@
         if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
 
         const reply = data?.choices?.[0]?.message?.content || "No response received.";
-        const imgMatch = reply.match(/https?:\/\/[^\s)"'<>]+\.(png|jpg|jpeg|webp)(\?[^\s)"'<>]*)?/i);
         const videoMatch = reply.match(/https?:\/\/[^\s)"'<>]+\.(mp4|webm|mov)(\?[^\s)"'<>]*)?/i);
 
         loadingEl.remove();
 
         if (videoMatch && (currentMode === "video" || model === "omni" || model === "veo-2")) {
           const aiMsg = { role: "assistant", type: "video", meta: metaLabel, content: `Generated video for: **${prompt}**`, url: videoMatch[0] };
-          chat.messages.push(aiMsg);
-          createMessageEl(aiMsg);
-        } else if (imgMatch && (currentMode === "image" || model === "nano-banana-3")) {
-          const aiMsg = { role: "assistant", type: "image", meta: metaLabel, content: `Generated photo for: **${prompt}**`, url: imgMatch[0] };
           chat.messages.push(aiMsg);
           createMessageEl(aiMsg);
         } else {
