@@ -271,8 +271,8 @@
       border: 1px solid var(--border);
       border-bottom: none;
       border-radius: 8px 8px 0 0;
-      padding: 5px 10px;
-      font-size: 0.75rem;
+      padding: 6px 12px;
+      font-size: 0.76rem;
       color: var(--muted);
       margin-top: 10px;
     }
@@ -283,17 +283,20 @@
     }
 
     .copy-btn {
-      background: transparent;
+      background: #21262d;
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 2px 8px;
-      font-size: 0.72rem;
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 0.73rem;
+      font-weight: 600;
       cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
     }
 
     .copy-btn:hover {
       background: var(--panel-hover);
+      border-color: var(--accent);
     }
 
     /* Sports Match Card Widget */
@@ -477,11 +480,13 @@
   </main>
 
   <script>
-    const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
+    const API_URL = "[https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions](https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions)";
     const LEGACY_STORAGE_KEY = "nexus_ai_chats_v2";
     const DB_NAME = "nexus_ai_db";
     const DB_STORE = "state";
     const DB_KEY = "chats_v1";
+
+    // Instruct the model not to emit raw LaTeX like \boxed{}, \text{}, \$...$, etc. const SYSTEM_PROMPT = "Always respond in clean, plain Markdown text. Do NOT use LaTeX formatting or commands such as \\boxed{}, \\text{}, \\type{}, \\mathbf{}, \\frac{}, $$, or $ unless the user explicitly asks for LaTeX or complex formal math notation. For code, always wrap it in triple backticks with the language name (e.g. ```python).";
 
     let chats = [];
     let activeChatId = null;
@@ -540,7 +545,6 @@
     }
 
     function saveChats() {
-      // Save full chats including base64 images/GIFs into IndexedDB
       idbSet(DB_KEY, { chats, activeChatId });
     }
 
@@ -552,7 +556,6 @@
           chats = saved.chats;
           activeChatId = saved.activeChatId || chats[0]?.id || null;
         } else {
-          // One-time migration from legacy localStorage
           const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
           if (legacy) {
             try {
@@ -565,7 +568,6 @@
           }
         }
       } catch (e) {
-        console.warn("IndexedDB unavailable, falling back to localStorage:", e);
         try {
           chats = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "[]");
           activeChatId = chats[0]?.id || null;
@@ -574,7 +576,7 @@
         }
       }
 
-      // Clean up any stale "Thinking..." bubbles left behind from a page reload mid-request
+      // Clean up any stale "Thinking..." bubbles left behind from reloads
       let cleaned = false;
       chats.forEach((chat) => {
         if (Array.isArray(chat.messages)) {
@@ -629,6 +631,38 @@
         .trim();
     }
 
+    /* Clean stray LaTeX commands (\boxed{}, \text{}, \type{}, $$...$$, etc.) outside code blocks */
+    function cleanUnwantedLatex(text) {
+      let s = String(text || "");
+      // Unwrap \boxed{...}, \text{...}, \textbf{...}, \mathbf{...}, \mathrm{...}, \type{...}
+      const unwrapCommands = ["boxed", "text", "textbf", "mathbf", "mathrm", "type", "textit", "mathit"];
+      unwrapCommands.forEach((cmd) => {
+        const re = new RegExp("\\\\" + cmd + "\\{([^{}]*)\\}", "g");
+        s = s.replace(re, "$1");
+      });
+      // Replace common LaTeX symbols with plain readable characters
+      s = s
+        .replace(/\\times/g, "×")
+        .replace(/\\div/g, "÷")
+        .replace(/\\cdot/g, "·")
+        .replace(/\\pm/g, "±")
+        .replace(/\\leq/g, "≤")
+        .replace(/\\geq/g, "≥")
+        .replace(/\\neq/g, "≠")
+        .replace(/\\approx/g, "≈")
+        .replace(/\\to|\\rightarrow/g, "→")
+        .replace(/\\left|\\right/g, "")
+        .replace(/\\%/g, "%");
+      // Remove $$...$$ wrappers
+      s = s.replace(/\$\$([\s\S]*?)\$\$/g, "$1");
+      // Remove $...$ wrappers (only when not a standalone currency amount like $5)
+      s = s.replace(/\$([^\$\n]+?)\$/g, "$1");
+      // Clean leftover /boxed or /type prefixes if emitted with forward slash
+      s = s.replace(/\/(?:boxed|type)\s*\{([^{}]*)\}/gi, "$1");
+      s = s.replace(/\/(?:boxed|type)\b\s*/gi, "");
+      return s;
+    }
+
     function renderSportsWidget(title, data) {
       try {
         const events = Array.isArray(data?.events) ? data.events : [];
@@ -671,11 +705,11 @@
               <div class="match-badge">${escapeHtml(status)}</div>
               <div class="match-teams">
                 <div class="team-row">
-                  ${homeImg ? `<img src="${escapeHtml(homeImg)}" alt="" />` : ""}
+                  ${homeImg ? `<img src="${escapeHtml(homeImg)}" alt="" onerror="this.style.display='none'" />` : ""}
                   <span>${escapeHtml(cleanTeamName(homeRaw))}</span>
                 </div>
                 <div class="team-row">
-                  ${awayImg ? `<img src="${escapeHtml(awayImg)}" alt="" />` : ""}
+                  ${awayImg ? `<img src="${escapeHtml(awayImg)}" alt="" onerror="this.style.display='none'" />` : ""}
                   <span>${escapeHtml(cleanTeamName(awayRaw))}</span>
                 </div>
               </div>
@@ -698,9 +732,7 @@
       }
     }
 
-    /* Extract both <TemplateWidget>{JSON}</TemplateWidget> AND bare raw {"events":[...]} JSON objects */
     function extractSportsWidgets(text, widgets) {
-      // 1. Handle wrapped <TemplateWidget ...>{JSON}</TemplateWidget>
       let processed = text.replace(
         /<TemplateWidget\b([^>]*)>([\s\S]*?)<\/TemplateWidget>/gi,
         (match, attrs, body) => {
@@ -719,7 +751,6 @@
         }
       );
 
-      // 2. Handle bare JSON objects containing "events" (when backend strips XML tags)
       let i = 0;
       let result = "";
       while (i < processed.length) {
@@ -730,7 +761,6 @@
         }
         result += processed.slice(i, start);
 
-        // Balanced brace scan respecting strings and escapes
         let depth = 0;
         let inString = false;
         let escaped = false;
@@ -773,9 +803,7 @@
               i = end + 1;
               continue;
             }
-          } catch (e) {
-            // fall through and emit raw text
-          }
+          } catch (e) {}
         }
 
         result += processed[start];
@@ -808,13 +836,16 @@
             return `
               <div class="code-header">
                 <span>${escapeHtml(lang)}</span>
-                <button class="copy-btn" onclick="copyCode('${id}', this)">Copy</button>
+                <button class="copy-btn" type="button" onclick="copyCode('${id}', this)">Copy</button>
               </div>
               <pre><code id="${id}">${escapeHtml(code)}</code></pre>
             `;
           }
 
-          let html = escapeHtml(part);
+          // Clean unwanted LaTeX tokens only outside code blocks
+          let cleanedPart = cleanUnwantedLatex(part);
+
+          let html = escapeHtml(cleanedPart);
           // Markdown images ![alt](url or data:image/... base64)
           html = html.replace(
             /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+)\)/g,
@@ -847,12 +878,32 @@
     window.copyCode = function (id, btn) {
       const el = document.getElementById(id);
       if (!el) return;
-      navigator.clipboard.writeText(el.innerText).then(() => {
+      const text = el.textContent;
+      const done = () => {
         const old = btn.textContent;
         btn.textContent = "Copied!";
         setTimeout(() => (btn.textContent = old), 1500);
-      });
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
     };
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        cb();
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
 
     function renderSidebar() {
       chatListEl.innerHTML = "";
@@ -931,21 +982,25 @@
       renderMessages();
 
       try {
+        const historyMessages = chat.messages
+          .slice(0, -1)
+          .map((m) => ({
+            role: m.role,
+            content: String(m.content).replace(
+              /!\[([^\]]*)\]\(data:image\/[^)]+\)/g,
+              "[Generated image omitted from history]"
+            )
+          }));
+
         const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             model: modelEl.value,
-            // Strip base64 images from outgoing history to prevent 900k token limit errors
-            messages: chat.messages
-              .slice(0, -1)
-              .map((m) => ({
-                role: m.role,
-                content: String(m.content).replace(
-                  /!\[([^\]]*)\]\(data:image\/[^)]+\)/g,
-                  "[Generated image omitted from history]"
-                )
-              }))
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              ...historyMessages
+            ]
           })
         });
 
