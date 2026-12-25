@@ -369,6 +369,7 @@
       background: rgba(88, 166, 255, 0.15);
       color: var(--accent);
       margin-bottom: 2px;
+      width: fit-content;
     }
 
     /* Input Area */
@@ -438,7 +439,7 @@
     <div class="chat-list" id="chatList"></div>
     <div class="sidebar-footer">
       <div class="status-pill">● Connected to nexus-api</div>
-      <div>Free Tier • Render wake-up may take ~50s</div>
+      <div>Free Tier • Images saved in IndexedDB</div>
     </div>
   </aside>
 
@@ -477,16 +478,15 @@
 
   <script>
     const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
-    const STORAGE_KEY = "nexus_ai_chats_v2";
+    const LEGACY_STORAGE_KEY = "nexus_ai_chats_v2";
+    const DB_NAME = "nexus_ai_db";
+    const DB_STORE = "state";
+    const DB_KEY = "chats_v1";
 
     let chats = [];
-    try {
-      chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    } catch (e) {
-      chats = [];
-    }
-    let activeChatId = chats[0]?.id || null;
+    let activeChatId = null;
     let isLoading = false;
+    let db = null;
 
     const chatListEl = document.getElementById("chatList");
     const messagesEl = document.getElementById("messages");
@@ -495,12 +495,100 @@
     const modelEl = document.getElementById("model");
     const newChatBtn = document.getElementById("newChatBtn");
 
+    /* ---------------- IndexedDB Storage (No 5MB Limit) ---------------- */
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error("IndexedDB not supported"));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const database = req.result;
+          if (!database.objectStoreNames.contains(DB_STORE)) {
+            database.createObjectStore(DB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGet(key) {
+      return new Promise((resolve) => {
+        if (!db) return resolve(null);
+        try {
+          const tx = db.transaction(DB_STORE, "readonly");
+          const req = tx.objectStore(DB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result ?? null);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    function idbSet(key, value) {
+      return new Promise((resolve) => {
+        if (!db) return resolve(false);
+        try {
+          const tx = db.transaction(DB_STORE, "readwrite");
+          tx.objectStore(DB_STORE).put(value, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
     function saveChats() {
+      // Save full chats including base64 images/GIFs into IndexedDB
+      idbSet(DB_KEY, { chats, activeChatId });
+    }
+
+    async function initStorage() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+        db = await openDB();
+        const saved = await idbGet(DB_KEY);
+        if (saved && Array.isArray(saved.chats)) {
+          chats = saved.chats;
+          activeChatId = saved.activeChatId || chats[0]?.id || null;
+        } else {
+          // One-time migration from legacy localStorage
+          const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (legacy) {
+            try {
+              const parsed = JSON.parse(legacy);
+              if (Array.isArray(parsed)) {
+                chats = parsed;
+                activeChatId = chats[0]?.id || null;
+              }
+            } catch (e) {}
+          }
+        }
       } catch (e) {
-        console.warn("Storage full (image too large for localStorage):", e);
+        console.warn("IndexedDB unavailable, falling back to localStorage:", e);
+        try {
+          chats = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "[]");
+          activeChatId = chats[0]?.id || null;
+        } catch (err) {
+          chats = [];
+        }
       }
+
+      // Clean up any stale "Thinking..." bubbles left behind from a page reload mid-request
+      let cleaned = false;
+      chats.forEach((chat) => {
+        if (Array.isArray(chat.messages)) {
+          const before = chat.messages.length;
+          chat.messages = chat.messages.filter(
+            (m) => !(m.role === "assistant" && m.content === "Thinking...")
+          );
+          if (chat.messages.length !== before) cleaned = true;
+        }
+      });
+      if (cleaned) saveChats();
+
+      renderSidebar();
+      renderMessages();
     }
 
     function createChat() {
@@ -530,7 +618,8 @@
       return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function cleanTeamName(name) {
@@ -540,17 +629,16 @@
         .trim();
     }
 
-    function renderSportsWidget(title, rawJson) {
+    function renderSportsWidget(title, data) {
       try {
-        const data = JSON.parse(rawJson);
-        const events = Array.isArray(data.events) ? data.events : [];
+        const events = Array.isArray(data?.events) ? data.events : [];
         if (events.length === 0) return "";
 
         const imgMap = {};
         if (Array.isArray(data.sports_entity_images)) {
           data.sports_entity_images.forEach((item) => {
             if (item?.name && item?.image_url) {
-              imgMap[item.name.toLowerCase()] = item.image_url;
+              imgMap[item.name.toLowerCase()] = String(item.image_url).trim();
             }
           });
         }
@@ -610,20 +698,96 @@
       }
     }
 
-    function formatMarkdown(text) {
-      // Extract <TemplateWidget ...>{JSON}</TemplateWidget> first and replace with placeholders
-      const widgets = [];
+    /* Extract both <TemplateWidget>{JSON}</TemplateWidget> AND bare raw {"events":[...]} JSON objects */
+    function extractSportsWidgets(text, widgets) {
+      // 1. Handle wrapped <TemplateWidget ...>{JSON}</TemplateWidget>
       let processed = text.replace(
         /<TemplateWidget\b([^>]*)>([\s\S]*?)<\/TemplateWidget>/gi,
         (match, attrs, body) => {
-          const titleMatch = attrs.match(/header_title="([^"]*)"/i);
-          const title = titleMatch ? titleMatch[1] : "Matches";
-          const html = renderSportsWidget(title, body.trim());
-          const token = `%%NEXUS_WIDGET_${widgets.length}%%`;
-          widgets.push(html);
-          return token;
+          try {
+            const titleMatch = attrs.match(/header_title="([^"]*)"/i);
+            const title = titleMatch ? titleMatch[1] : "Upcoming Matches";
+            const data = JSON.parse(body.trim());
+            const html = renderSportsWidget(title, data);
+            if (!html) return match;
+            const token = `%%NEXUS_WIDGET_${widgets.length}%%`;
+            widgets.push(html);
+            return token;
+          } catch (e) {
+            return "";
+          }
         }
       );
+
+      // 2. Handle bare JSON objects containing "events" (when backend strips XML tags)
+      let i = 0;
+      let result = "";
+      while (i < processed.length) {
+        const start = processed.indexOf('{"events"', i);
+        if (start === -1) {
+          result += processed.slice(i);
+          break;
+        }
+        result += processed.slice(i, start);
+
+        // Balanced brace scan respecting strings and escapes
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        let end = -1;
+        for (let j = start; j < processed.length; j++) {
+          const ch = processed[j];
+          if (escaped) {
+            escaped = false;
+            continue;
+          }
+          if (ch === "\\" && inString) {
+            escaped = true;
+            continue;
+          }
+          if (ch === '"') {
+            inString = !inString;
+            continue;
+          }
+          if (!inString) {
+            if (ch === "{") depth++;
+            else if (ch === "}") {
+              depth--;
+              if (depth === 0) {
+                end = j;
+                break;
+              }
+            }
+          }
+        }
+
+        if (end !== -1) {
+          const jsonStr = processed.slice(start, end + 1);
+          try {
+            const data = JSON.parse(jsonStr);
+            if (Array.isArray(data.events)) {
+              const html = renderSportsWidget(data.league || "Matches", data);
+              const token = `%%NEXUS_WIDGET_${widgets.length}%%`;
+              widgets.push(html);
+              result += token;
+              i = end + 1;
+              continue;
+            }
+          } catch (e) {
+            // fall through and emit raw text
+          }
+        }
+
+        result += processed[start];
+        i = start + 1;
+      }
+
+      return result;
+    }
+
+    function formatMarkdown(text) {
+      const widgets = [];
+      let processed = extractSportsWidgets(String(text || ""), widgets);
 
       // Remove stray self-closing UI tags like <StyleElicitation />
       processed = processed.replace(/<[A-Za-z][A-Za-z0-9]*\s*\/>/g, "");
@@ -657,18 +821,22 @@
             '<img src="$2" alt="$1" />'
           );
           // Markdown links [text](url)
-          html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" style="color:#58a6ff">$1</a>');
+          html = html.replace(
+            /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+            '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#58a6ff">$1</a>'
+          );
           // Inline code
           html = html.replace(/`([^`]+)`/g, '<code style="background:#090d13;padding:2px 5px;border-radius:4px">$1</code>');
           // Bold
           html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+          // Single asterisk italic
+          html = html.replace(/(^|[^\*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
           // Line breaks
           html = html.replace(/\n/g, "<br>");
           return html;
         })
         .join("");
 
-      // Restore rendered sports widgets
       widgets.forEach((wHtml, idx) => {
         out = out.replace(`%%NEXUS_WIDGET_${idx}%%`, wHtml);
       });
@@ -697,6 +865,7 @@
         `;
         item.querySelector(".chat-item-title").onclick = () => {
           activeChatId = chat.id;
+          saveChats();
           renderSidebar();
           renderMessages();
         };
@@ -780,7 +949,14 @@
           })
         });
 
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          throw new Error(rawText.slice(0, 200) || `HTTP ${res.status}`);
+        }
+
         if (!res.ok) {
           throw new Error(data?.error?.message || data?.error || `HTTP ${res.status}`);
         }
@@ -818,8 +994,7 @@
       }
     });
 
-    renderSidebar();
-    renderMessages();
+    initStorage();
   </script>
 </body>
 </html>
