@@ -588,6 +588,102 @@
       cursor: not-allowed;
     }
 
+    /* Live Camera Modal */
+    .camera-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .camera-modal.open {
+      display: flex;
+    }
+
+    .camera-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .camera-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .camera-view {
+      position: relative;
+      background: #000;
+      aspect-ratio: 4 / 3;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #cameraVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 14px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+
+    .cam-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .cam-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .cam-shutter {
+      background: #fff;
+      color: #0d1117;
+      border: 4px solid var(--accent);
+      border-radius: 50%;
+      width: 58px;
+      height: 58px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cam-shutter:active {
+      transform: scale(0.94);
+    }
+
     /* Responsive Mobile & Tablet */
     @media (max-width: 768px) {
       .sidebar {
@@ -673,15 +769,33 @@
     <div class="composer-wrap">
       <div class="attachment-preview" id="attachmentPreview"></div>
       <div class="composer">
-        <button class="icon-btn" id="cameraBtn" type="button" title="Take a photo">📷</button>
+        <button class="icon-btn" id="cameraBtn" type="button" title="Live camera photo clicker">📷</button>
         <button class="icon-btn" id="uploadBtn" type="button" title="Upload photo or file">📎</button>
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+        <input type="file" id="cameraInputFallback" accept="image/*" capture="environment" hidden />
         <input type="file" id="fileInput" accept="image/*,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.java,.c,.cpp,.xml,.log" multiple hidden />
         <textarea id="prompt" rows="1" placeholder="Ask Nexus AI anything..."></textarea>
         <button id="sendBtn" type="button">Send</button>
       </div>
     </div>
   </main>
+
+  <!-- Live Camera Modal -->
+  <div class="camera-modal" id="cameraModal">
+    <div class="camera-box">
+      <div class="camera-header">
+        <span>📷 Live Camera</span>
+        <button class="cam-btn" id="cameraCloseBtn" type="button">✕ Close</button>
+      </div>
+      <div class="camera-view">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+      </div>
+      <div class="camera-controls">
+        <button class="cam-btn" id="cameraFlipBtn" type="button" title="Switch front/back camera">🔄 Flip</button>
+        <button class="cam-shutter" id="cameraCaptureBtn" type="button" title="Click Photo">📸</button>
+      </div>
+    </div>
+  </div>
+  <canvas id="cameraCanvas" hidden></canvas>
 
   <script>
     const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
@@ -697,7 +811,9 @@
     let activeChatId = null;
     let isLoading = false;
     let db = null;
-    let pendingAttachments = []; // { type: 'image'|'file', name, mime, dataUrl?, text? }
+    let pendingAttachments = [];
+    let cameraStream = null;
+    let currentFacingMode = "environment";
 
     const sidebarEl = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -711,9 +827,16 @@
     const newChatBtn = document.getElementById("newChatBtn");
     const cameraBtn = document.getElementById("cameraBtn");
     const uploadBtn = document.getElementById("uploadBtn");
-    const cameraInput = document.getElementById("cameraInput");
+    const cameraInputFallback = document.getElementById("cameraInputFallback");
     const fileInput = document.getElementById("fileInput");
     const attachmentPreview = document.getElementById("attachmentPreview");
+
+    const cameraModal = document.getElementById("cameraModal");
+    const cameraVideo = document.getElementById("cameraVideo");
+    const cameraCanvas = document.getElementById("cameraCanvas");
+    const cameraCloseBtn = document.getElementById("cameraCloseBtn");
+    const cameraFlipBtn = document.getElementById("cameraFlipBtn");
+    const cameraCaptureBtn = document.getElementById("cameraCaptureBtn");
 
     /* ---------------- Mobile Sidebar Drawer ---------------- */
     function openSidebar() {
@@ -727,6 +850,129 @@
     menuBtn.onclick = openSidebar;
     sidebarClose.onclick = closeSidebar;
     sidebarOverlay.onclick = closeSidebar;
+
+    /* ---------------- Live Camera Clicker ---------------- */
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+      }
+      cameraVideo.srcObject = null;
+    }
+
+    async function startLiveCamera(facingMode) {
+      stopCameraStream();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cameraInputFallback.click();
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode } },
+          audio: false
+        });
+        cameraVideo.srcObject = cameraStream;
+        cameraModal.classList.add("open");
+      } catch (err) {
+        // Fallback if camera permission denied or unavailable
+        stopCameraStream();
+        cameraModal.classList.remove("open");
+        alert("Could not open live camera (" + err.message + "). Opening photo picker instead.");
+        cameraInputFallback.click();
+      }
+    }
+
+    cameraBtn.onclick = () => startLiveCamera(currentFacingMode);
+
+    cameraCloseBtn.onclick = () => {
+      stopCameraStream();
+      cameraModal.classList.remove("open");
+    };
+
+    cameraFlipBtn.onclick = () => {
+      currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+      startLiveCamera(currentFacingMode);
+    };
+
+    cameraCaptureBtn.onclick = () => {
+      if (!cameraVideo.videoWidth) return;
+      cameraCanvas.width = cameraVideo.videoWidth;
+      cameraCanvas.height = cameraVideo.videoHeight;
+      const ctx = cameraCanvas.getContext("2d");
+      ctx.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+      const dataUrl = cameraCanvas.toDataURL("image/jpeg", 0.9);
+      const timestamp = new Date().toTimeString().slice(0, 8).replace(/:/g, "-");
+      pendingAttachments.push({
+        type: "image",
+        name: `camera-${timestamp}.jpg`,
+        mime: "image/jpeg",
+        dataUrl
+      });
+      renderAttachmentPreview();
+      stopCameraStream();
+      cameraModal.classList.remove("open");
+    };
+
+    /* ---------------- File & Photo Uploader ---------------- */
+    uploadBtn.onclick = () => fileInput.click();
+
+    function handleFiles(fileList) {
+      Array.from(fileList || []).forEach((file) => {
+        if (file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingAttachments.push({
+              type: "image",
+              name: file.name || "photo.jpg",
+              mime: file.type,
+              dataUrl: reader.result
+            });
+            renderAttachmentPreview();
+          };
+          reader.readAsDataURL(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingAttachments.push({
+              type: "file",
+              name: file.name,
+              mime: file.type || "text/plain",
+              text: String(reader.result || "").slice(0, 60000)
+            });
+            renderAttachmentPreview();
+          };
+          reader.readAsText(file);
+        }
+      });
+    }
+
+    cameraInputFallback.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      cameraInputFallback.value = "";
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = "";
+    });
+
+    function renderAttachmentPreview() {
+      attachmentPreview.innerHTML = "";
+      pendingAttachments.forEach((att, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "preview-chip";
+        chip.innerHTML = `
+          ${att.type === "image" ? `<img src="${att.dataUrl}" alt="" />` : `<span>📄</span>`}
+          <span>${escapeHtml(att.name)}</span>
+          <button class="preview-remove" type="button" title="Remove">✕</button>
+        `;
+        chip.querySelector(".preview-remove").onclick = () => {
+          pendingAttachments.splice(idx, 1);
+          renderAttachmentPreview();
+        };
+        attachmentPreview.appendChild(chip);
+      });
+    }
 
     /* ---------------- IndexedDB Storage ---------------- */
     function openDB() {
@@ -818,68 +1064,6 @@
 
       renderSidebar();
       renderMessages();
-    }
-
-    /* ---------------- Camera & File Uploads ---------------- */
-    cameraBtn.onclick = () => cameraInput.click();
-    uploadBtn.onclick = () => fileInput.click();
-
-    function handleFiles(fileList) {
-      Array.from(fileList || []).forEach((file) => {
-        if (file.type.startsWith("image/")) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            pendingAttachments.push({
-              type: "image",
-              name: file.name || "photo.jpg",
-              mime: file.type,
-              dataUrl: reader.result
-            });
-            renderAttachmentPreview();
-          };
-          reader.readAsDataURL(file);
-        } else {
-          const reader = new FileReader();
-          reader.onload = () => {
-            pendingAttachments.push({
-              type: "file",
-              name: file.name,
-              mime: file.type || "text/plain",
-              text: String(reader.result || "").slice(0, 60000)
-            });
-            renderAttachmentPreview();
-          };
-          reader.readAsText(file);
-        }
-      });
-    }
-
-    cameraInput.addEventListener("change", (e) => {
-      handleFiles(e.target.files);
-      cameraInput.value = "";
-    });
-
-    fileInput.addEventListener("change", (e) => {
-      handleFiles(e.target.files);
-      fileInput.value = "";
-    });
-
-    function renderAttachmentPreview() {
-      attachmentPreview.innerHTML = "";
-      pendingAttachments.forEach((att, idx) => {
-        const chip = document.createElement("div");
-        chip.className = "preview-chip";
-        chip.innerHTML = `
-          ${att.type === "image" ? `<img src="${att.dataUrl}" alt="" />` : `<span>📄</span>`}
-          <span>${escapeHtml(att.name)}</span>
-          <button class="preview-remove" type="button" title="Remove">✕</button>
-        `;
-        chip.querySelector(".preview-remove").onclick = () => {
-          pendingAttachments.splice(idx, 1);
-          renderAttachmentPreview();
-        };
-        attachmentPreview.appendChild(chip);
-      });
     }
 
     /* ---------------- Chat Management ---------------- */
@@ -1239,7 +1423,7 @@
         messagesEl.innerHTML = `
           <div class="welcome">
             <h1>Nexus AI</h1>
-            <p>Ask anything, snap a photo, or upload files. Works smoothly on phone, tablet, and desktop.</p>
+            <p>Ask anything, snap a live photo, or upload files. Works smoothly on phone, tablet, and desktop.</p>
           </div>
         `;
         return;
@@ -1261,7 +1445,6 @@
     /* ---------------- Smooth Typewriter Effect ---------------- */
     function typewriteLastMessage(fullText, targetBubble) {
       return new Promise((resolve) => {
-        // Skip typewriter for generated images or sports JSON so they render immediately
         if (fullText.includes("data:image/") || fullText.includes('{"events"')) {
           targetBubble.innerHTML = formatMarkdown(fullText);
           messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -1270,7 +1453,7 @@
 
         let i = 0;
         const len = fullText.length;
-        const step = Math.max(2, Math.ceil(len / 90)); // adaptive speed for long replies
+        const step = Math.max(2, Math.ceil(len / 90));
         targetBubble.classList.add("typing-cursor");
 
         function tick() {
@@ -1302,13 +1485,11 @@
           };
         }
 
-        // User message with attachments
         const hasAttachments = Array.isArray(m.attachments) && m.attachments.length > 0;
         if (!hasAttachments) {
           return { role: "user", content: m.content };
         }
 
-        // Append text file contents cleanly
         let combinedText = m.content || "";
         const fileBlocks = m.attachments
           .filter((a) => a.type === "file")
@@ -1317,7 +1498,6 @@
           combinedText += fileBlocks.join("");
         }
 
-        // Include image data URLs only for the latest user message (keeps history fast & under token limit)
         const images = m.attachments.filter((a) => a.type === "image" && a.dataUrl);
         if (images.length > 0 && idx === lastIdx) {
           const contentParts = [{ type: "text", text: combinedText || "Please analyze this image." }];
