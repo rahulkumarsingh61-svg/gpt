@@ -296,6 +296,81 @@
       background: var(--panel-hover);
     }
 
+    /* Sports Match Card Widget */
+    .sports-widget {
+      margin: 14px 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .sports-widget-header {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .sports-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .match-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .match-teams {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .team-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .team-row img {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      margin: 0;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .match-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+      line-height: 1.4;
+    }
+
+    .match-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+
     /* Input Area */
     .composer-wrap {
       padding: 14px 18px 18px;
@@ -452,15 +527,109 @@
     }
 
     function escapeHtml(str) {
-      return str
+      return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;");
     }
 
+    function cleanTeamName(name) {
+      return String(name || "")
+        .replace(/\s+national\s+cricket\s+team$/i, "")
+        .replace(/\s+cricket\s+team$/i, "")
+        .trim();
+    }
+
+    function renderSportsWidget(title, rawJson) {
+      try {
+        const data = JSON.parse(rawJson);
+        const events = Array.isArray(data.events) ? data.events : [];
+        if (events.length === 0) return "";
+
+        const imgMap = {};
+        if (Array.isArray(data.sports_entity_images)) {
+          data.sports_entity_images.forEach((item) => {
+            if (item?.name && item?.image_url) {
+              imgMap[item.name.toLowerCase()] = item.image_url;
+            }
+          });
+        }
+
+        const cards = events.map((ev) => {
+          const homeRaw = ev?.one_vs_one_event?.home_team || ev?.home_team || "Home";
+          const awayRaw = ev?.one_vs_one_event?.away_team || ev?.away_team || "Away";
+          const homeImg = imgMap[homeRaw.toLowerCase()] || "";
+          const awayImg = imgMap[awayRaw.toLowerCase()] || "";
+          const status = ev?.event_status || "scheduled";
+          const venueName = ev?.venue_details?.name || "";
+          const venueCity = ev?.venue_details?.city || "";
+          const timeStr = ev?.start_time_venue_timezone || ev?.start_time_user_timezone || "";
+          let formattedTime = timeStr;
+          if (timeStr) {
+            const dt = new Date(timeStr);
+            if (!isNaN(dt.getTime())) {
+              formattedTime = dt.toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: true
+              });
+            }
+          }
+
+          return `
+            <div class="match-card">
+              <div class="match-badge">${escapeHtml(status)}</div>
+              <div class="match-teams">
+                <div class="team-row">
+                  ${homeImg ? `<img src="${escapeHtml(homeImg)}" alt="" />` : ""}
+                  <span>${escapeHtml(cleanTeamName(homeRaw))}</span>
+                </div>
+                <div class="team-row">
+                  ${awayImg ? `<img src="${escapeHtml(awayImg)}" alt="" />` : ""}
+                  <span>${escapeHtml(cleanTeamName(awayRaw))}</span>
+                </div>
+              </div>
+              <div class="match-meta">
+                ${formattedTime ? `<div>🕒 ${escapeHtml(formattedTime)}</div>` : ""}
+                ${venueName ? `<div>📍 ${escapeHtml(venueName)}${venueCity ? `, ${escapeHtml(venueCity)}` : ""}</div>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="sports-widget">
+            <div class="sports-widget-header">🏆 ${escapeHtml(title || data.league || "Matches")}</div>
+            <div class="sports-grid">${cards}</div>
+          </div>
+        `;
+      } catch (e) {
+        return "";
+      }
+    }
+
     function formatMarkdown(text) {
-      const parts = text.split(/(```[\s\S]*?```)/g);
-      return parts
+      // Extract <TemplateWidget ...>{JSON}</TemplateWidget> first and replace with placeholders
+      const widgets = [];
+      let processed = text.replace(
+        /<TemplateWidget\b([^>]*)>([\s\S]*?)<\/TemplateWidget>/gi,
+        (match, attrs, body) => {
+          const titleMatch = attrs.match(/header_title="([^"]*)"/i);
+          const title = titleMatch ? titleMatch[1] : "Matches";
+          const html = renderSportsWidget(title, body.trim());
+          const token = `%%NEXUS_WIDGET_${widgets.length}%%`;
+          widgets.push(html);
+          return token;
+        }
+      );
+
+      // Remove stray self-closing UI tags like <StyleElicitation />
+      processed = processed.replace(/<[A-Za-z][A-Za-z0-9]*\s*\/>/g, "");
+
+      const parts = processed.split(/(```[\s\S]*?```)/g);
+      let out = parts
         .map((part) => {
           if (part.startsWith("```") && part.endsWith("```")) {
             const inner = part.slice(3, -3);
@@ -498,6 +667,13 @@
           return html;
         })
         .join("");
+
+      // Restore rendered sports widgets
+      widgets.forEach((wHtml, idx) => {
+        out = out.replace(`%%NEXUS_WIDGET_${idx}%%`, wHtml);
+      });
+
+      return out;
     }
 
     window.copyCode = function (id, btn) {
