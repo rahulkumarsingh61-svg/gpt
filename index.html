@@ -404,7 +404,12 @@
     const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
     const STORAGE_KEY = "nexus_ai_chats_v2";
 
-    let chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let chats = [];
+    try {
+      chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    } catch (e) {
+      chats = [];
+    }
     let activeChatId = chats[0]?.id || null;
     let isLoading = false;
 
@@ -416,7 +421,11 @@
     const newChatBtn = document.getElementById("newChatBtn");
 
     function saveChats() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+      } catch (e) {
+        console.warn("Storage full (image too large for localStorage):", e);
+      }
     }
 
     function createChat() {
@@ -473,8 +482,11 @@
           }
 
           let html = escapeHtml(part);
-          // Markdown images ![alt](url)
-          html = html.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '<img src="$2" alt="$1" />');
+          // Markdown images ![alt](url or data:image/... base64)
+          html = html.replace(
+            /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+)\)/g,
+            '<img src="$2" alt="$1" />'
+          );
           // Markdown links [text](url)
           html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" style="color:#58a6ff">$1</a>');
           // Inline code
@@ -592,6 +604,8 @@
 
         const reply =
           data?.choices?.[0]?.message?.content ||
+          (data?.data?.[0]?.url ? `![Generated Image](${data.data[0].url})` : "") ||
+          (data?.data?.[0]?.b64_json ? `![Generated Image](data:image/png;base64,${data.data[0].b64_json})` : "") ||
           JSON.stringify(data, null, 2);
 
         chat.messages[chat.messages.length - 1].content = reply;
