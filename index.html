@@ -480,13 +480,14 @@
   </main>
 
   <script>
-    const API_URL = "[https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions](https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions)";
+    const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
     const LEGACY_STORAGE_KEY = "nexus_ai_chats_v2";
     const DB_NAME = "nexus_ai_db";
     const DB_STORE = "state";
     const DB_KEY = "chats_v1";
 
-    // Instruct the model not to emit raw LaTeX like \boxed{}, \text{}, \$...$, etc. const SYSTEM_PROMPT = "Always respond in clean, plain Markdown text. Do NOT use LaTeX formatting or commands such as \\boxed{}, \\text{}, \\type{}, \\mathbf{}, \\frac{}, $$, or $ unless the user explicitly asks for LaTeX or complex formal math notation. For code, always wrap it in triple backticks with the language name (e.g. ```python).";
+    const SYSTEM_PROMPT =
+      "Always respond in clean, plain Markdown text. Do NOT use LaTeX formatting or commands such as \\boxed{}, \\text{}, \\type{}, \\mathbf{}, \\frac{}, \$$, or $ unless the user explicitly asks for LaTeX or complex formal math notation. For code, always wrap it in triple backticks with the language name (e.g. ```python).";
 
     let chats = [];
     let activeChatId = null;
@@ -500,7 +501,6 @@
     const modelEl = document.getElementById("model");
     const newChatBtn = document.getElementById("newChatBtn");
 
-    /* ---------------- IndexedDB Storage (No 5MB Limit) ---------------- */
     function openDB() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error("IndexedDB not supported"));
@@ -576,7 +576,6 @@
         }
       }
 
-      // Clean up any stale "Thinking..." bubbles left behind from reloads
       let cleaned = false;
       chats.forEach((chat) => {
         if (Array.isArray(chat.messages)) {
@@ -631,16 +630,13 @@
         .trim();
     }
 
-    /* Clean stray LaTeX commands (\boxed{}, \text{}, \type{}, $$...$$, etc.) outside code blocks */
     function cleanUnwantedLatex(text) {
       let s = String(text || "");
-      // Unwrap \boxed{...}, \text{...}, \textbf{...}, \mathbf{...}, \mathrm{...}, \type{...}
       const unwrapCommands = ["boxed", "text", "textbf", "mathbf", "mathrm", "type", "textit", "mathit"];
       unwrapCommands.forEach((cmd) => {
         const re = new RegExp("\\\\" + cmd + "\\{([^{}]*)\\}", "g");
         s = s.replace(re, "$1");
       });
-      // Replace common LaTeX symbols with plain readable characters
       s = s
         .replace(/\\times/g, "×")
         .replace(/\\div/g, "÷")
@@ -653,11 +649,8 @@
         .replace(/\\to|\\rightarrow/g, "→")
         .replace(/\\left|\\right/g, "")
         .replace(/\\%/g, "%");
-      // Remove $$...$$ wrappers
       s = s.replace(/\$\$([\s\S]*?)\$\$/g, "$1");
-      // Remove $...$ wrappers (only when not a standalone currency amount like $5)
       s = s.replace(/\$([^\$\n]+?)\$/g, "$1");
-      // Clean leftover /boxed or /type prefixes if emitted with forward slash
       s = s.replace(/\/(?:boxed|type)\s*\{([^{}]*)\}/gi, "$1");
       s = s.replace(/\/(?:boxed|type)\b\s*/gi, "");
       return s;
@@ -817,7 +810,6 @@
       const widgets = [];
       let processed = extractSportsWidgets(String(text || ""), widgets);
 
-      // Remove stray self-closing UI tags like <StyleElicitation />
       processed = processed.replace(/<[A-Za-z][A-Za-z0-9]*\s*\/>/g, "");
 
       const parts = processed.split(/(```[\s\S]*?```)/g);
@@ -842,27 +834,20 @@
             `;
           }
 
-          // Clean unwanted LaTeX tokens only outside code blocks
           let cleanedPart = cleanUnwantedLatex(part);
 
           let html = escapeHtml(cleanedPart);
-          // Markdown images ![alt](url or data:image/... base64)
           html = html.replace(
             /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+)\)/g,
             '<img src="$2" alt="$1" />'
           );
-          // Markdown links [text](url)
           html = html.replace(
             /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
             '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#58a6ff">$1</a>'
           );
-          // Inline code
           html = html.replace(/`([^`]+)`/g, '<code style="background:#090d13;padding:2px 5px;border-radius:4px">$1</code>');
-          // Bold
           html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-          // Single asterisk italic
           html = html.replace(/(^|[^\*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-          // Line breaks
           html = html.replace(/\n/g, "<br>");
           return html;
         })
