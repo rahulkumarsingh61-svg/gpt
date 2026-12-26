@@ -804,8 +804,16 @@
     const DB_STORE = "state";
     const DB_KEY = "chats_v1";
 
-    const SYSTEM_PROMPT =
-      "Always respond in clean, plain Markdown text. Do NOT use LaTeX formatting or commands such as \\boxed{}, \\text{}, \\type{}, \\mathbf{}, \\frac{}, \$$, or $ unless the user explicitly asks for LaTeX or complex formal math notation. For code, always wrap it in triple backticks with the language name (e.g. ```python). Carefully inspect any uploaded images or file contents provided by the user.";
+    const SYSTEM_PROMPT = [
+      "Always respond in clean, plain Markdown text.",
+      "Always give the direct, complete, up-to-date answer right in your message (exact scores, overs, wickets, numbers, prices, weather, news, facts, steps).",
+      "NEVER reply with raw URLs, long tracking links, or Google redirect links.",
+      "NEVER tell the user to 'check this link', 'visit this URL', or 'click here for the score'.",
+      "If you reference a source, mention only its short name (e.g., Cricbuzz, ESPN, BBC) without any URL.",
+      "Do NOT use LaTeX formatting or commands such as \\boxed{}, \\text{}, \\type{}, \\mathbf{}, \\frac{}, \$$, or $ unless the user explicitly asks for LaTeX or complex formal math notation.",
+      "For code, always wrap it in triple backticks with the language name (e.g. ```python).",
+      "Carefully inspect any uploaded images or file contents provided by the user."
+    ].join(" ");
 
     let chats = [];
     let activeChatId = null;
@@ -874,7 +882,6 @@
         cameraVideo.srcObject = cameraStream;
         cameraModal.classList.add("open");
       } catch (err) {
-        // Fallback if camera permission denied or unavailable
         stopCameraStream();
         cameraModal.classList.remove("open");
         alert("Could not open live camera (" + err.message + "). Opening photo picker instead.");
@@ -1106,6 +1113,40 @@
         .trim();
     }
 
+    function cleanLongUrls(text) {
+      let s = String(text || "");
+
+      // Preserve image markdown ![alt](url) and data:image/... so generated images still render
+      const images = [];
+      s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+)\)/g, (match) => {
+        const token = `%%NEXUS_IMG_${images.length}%%`;
+        images.push(match);
+        return token;
+      });
+
+      // Turn markdown links [Label](https://giant-url) into just Label
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1");
+
+      // Strip standalone giant raw URLs, google redirect URLs, and tracking links
+      s = s.replace(/https?:\/\/[^\s<>)\]]+/g, (url) => {
+        if (url.includes("[google.com/url](https://google.com/url)") || url.includes("googleusercontent.com") || url.length > 45) {
+          return "";
+        }
+        return url;
+      });
+
+      // Clean up leftover empty brackets/parentheses and extra spaces/newlines
+      s = s.replace(/\(\s*\)/g, "").replace(/\[\s*\]/g, "");
+      s = s.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+
+      // Restore preserved image markdown
+      images.forEach((img, idx) => {
+        s = s.replace(`%%NEXUS_IMG_${idx}%%`, img);
+      });
+
+      return s;
+    }
+
     function cleanUnwantedLatex(text) {
       let s = String(text || "");
       const unwrapCommands = ["boxed", "text", "textbf", "mathbf", "mathrm", "type", "textit", "mathit"];
@@ -1310,7 +1351,7 @@
             `;
           }
 
-          let cleanedPart = cleanUnwantedLatex(part);
+          let cleanedPart = cleanUnwantedLatex(cleanLongUrls(part));
 
           let html = escapeHtml(cleanedPart);
           html = html.replace(
@@ -1319,7 +1360,7 @@
           );
           html = html.replace(
             /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-            '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#58a6ff">$1</a>'
+            '$1'
           );
           html = html.replace(/`([^`]+)`/g, '<code style="background:#090d13;padding:2px 5px;border-radius:4px">$1</code>');
           html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
