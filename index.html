@@ -393,7 +393,7 @@
         <button class="backup-btn" id="importBtn" type="button">⬆ Import</button>
         <input type="file" id="importFileInput" accept=".json" hidden />
       </div>
-      <div class="status-pill">● Connected to nexus-api</div>
+      <div class="status-pill">● Direct Render API</div>
       <div>Free Tier • Saved in IndexedDB</div>
     </div>
   </aside>
@@ -481,12 +481,12 @@
   </div>
 
   <script>
-    const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
+    const API_URL = "https://gemini-web2api-go-z1gm.onrender.com/v1/chat/completions";
     const LEGACY_STORAGE_KEY = "nexus_ai_chats_v2";
     const DB_NAME = "nexus_ai_db";
     const DB_STORE = "state";
     const DB_KEY = "chats_v1";
-    const REQUEST_TIMEOUT_MS = 45000;
+    const REQUEST_TIMEOUT_MS = 180000;
 
     const SYSTEM_PROMPT = [
       "Always respond in clean, plain Markdown text.",
@@ -1118,7 +1118,6 @@
       const trimmed = String(rawText || "").trim();
       if (!trimmed) return "";
 
-      // Standard JSON response
       try {
         const data = JSON.parse(trimmed);
         return (
@@ -1131,7 +1130,6 @@
         );
       } catch (e) {}
 
-      // Fallback: SSE stream ("data: {...}")
       if (trimmed.includes("data:")) {
         let combined = "";
         trimmed.split("\n").forEach((line) => {
@@ -1176,7 +1174,7 @@
       renderMessages();
 
       try {
-        const apiMessages = buildApiMessages(chat.messages.slice(0, -1));
+        const apiMessages = buildApiMessages(chat.messages.slice(0, -1).slice(-6));
         const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1207,7 +1205,7 @@
         if (lastBubble) await typewriteLastMessage(reply, lastBubble);
       } catch (err) {
         const errMsg = err.name === "AbortError"
-          ? (stoppedManually ? "*(Generation stopped.)*" : "Error: Request timed out after 45 seconds. Try again or switch model.")
+          ? (stoppedManually ? "*(Generation stopped.)*" : "Error: Request timed out after 3 minutes. Try again or switch model.")
           : `Error: ${err.message}\n\n*(Tip: If Render just woke up from sleep, wait 10 seconds and try sending again.)*`;
         chat.messages[chat.messages.length - 1].content = errMsg;
         saveChats();
