@@ -17,6 +17,8 @@
       --user-bg: #1f2937;
       --ai-bg: #11161d;
       --danger: #f85149;
+      --success: #3fb950;
+      --warn: #d29922;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -40,7 +42,7 @@
     .sidebar-overlay.show { display: block; }
 
     .sidebar {
-      width: 265px;
+      width: 275px;
       background: var(--panel);
       border-right: 1px solid var(--border);
       display: flex;
@@ -108,20 +110,61 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 10px;
+      padding: 7px 8px;
       border-radius: 8px;
       cursor: pointer;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--muted);
       transition: background 0.15s, color 0.15s;
+      gap: 4px;
     }
     .chat-item:hover, .chat-item.active { background: var(--panel-hover); color: var(--text); }
+    .chat-item.pinned { border-left: 2px solid var(--accent); }
     .chat-item-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
-    .chat-item-del {
+    .chat-item-btns { display: flex; align-items: center; gap: 1px; opacity: 0.7; }
+    .chat-item:hover .chat-item-btns { opacity: 1; }
+    .chat-icon-btn {
       background: none; border: none; color: var(--muted); cursor: pointer;
-      font-size: 0.85rem; padding: 2px 5px; border-radius: 4px; margin-left: 6px;
+      font-size: 0.78rem; padding: 2px 4px; border-radius: 4px;
     }
-    .chat-item-del:hover { color: var(--danger); background: rgba(248, 81, 73, 0.12); }
+    .chat-icon-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .chat-icon-btn.del:hover { color: var(--danger); background: rgba(248, 81, 73, 0.12); }
+
+    .memory-drawer {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .memory-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      cursor: pointer;
+      user-select: none;
+    }
+    .memory-box {
+      width: 100%;
+      min-height: 62px;
+      max-height: 120px;
+      resize: vertical;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.76rem;
+      padding: 6px;
+      outline: none;
+      font-family: inherit;
+    }
+    .memory-box:focus { border-color: var(--accent); }
+    .memory-box.hidden { display: none; }
 
     .backup-row { display: flex; gap: 6px; }
     .backup-btn {
@@ -134,33 +177,39 @@
     .sidebar-footer {
       border-top: 1px solid var(--border);
       padding-top: 10px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--muted);
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
-    .status-pill { display: inline-flex; align-items: center; gap: 6px; color: #3fb950; }
+    .status-pill { display: inline-flex; align-items: center; gap: 6px; color: var(--success); }
 
     .main { flex: 1; display: flex; flex-direction: column; height: 100dvh; min-width: 0; }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px; border-bottom: 1px solid var(--border);
-      background: var(--panel); gap: 10px;
+      padding: 9px 12px; border-bottom: 1px solid var(--border);
+      background: var(--panel); gap: 8px; flex-wrap: wrap;
     }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; flex-wrap: wrap; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
     .menu-btn {
       display: none; background: var(--bg); border: 1px solid var(--border);
       color: var(--text); border-radius: 8px; padding: 6px 10px;
       font-size: 1rem; cursor: pointer; flex-shrink: 0;
     }
-    select#model {
+    select#model, select#persona {
       background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 7px 10px; font-size: 0.86rem;
+      border-radius: 8px; padding: 6px 9px; font-size: 0.83rem;
       outline: none; cursor: pointer; max-width: 100%;
     }
-    select#model:focus { border-color: var(--accent); }
-    .studio-label { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+    select#model:focus, select#persona:focus { border-color: var(--accent); }
+    .md-export-btn {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 0.78rem;
+      font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .md-export-btn:hover { border-color: var(--accent); }
 
     .messages {
       flex: 1; overflow-y: auto; padding: 18px 14px;
@@ -169,7 +218,7 @@
     }
 
     .welcome {
-      margin: auto; text-align: center; max-width: 520px;
+      margin: auto; text-align: center; max-width: 540px;
       color: var(--muted); padding: 0 12px;
     }
     .welcome h1 { color: var(--text); font-size: 1.7rem; margin-bottom: 8px; }
@@ -187,12 +236,28 @@
 
     .msg {
       display: flex; flex-direction: column; max-width: 820px;
-      width: 100%; margin: 0 auto; gap: 6px;
+      width: 100%; margin: 0 auto; gap: 5px;
     }
-    .msg-role {
-      font-size: 0.76rem; font-weight: 600; color: var(--muted);
+    .msg-role-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.75rem; font-weight: 600; color: var(--muted);
       text-transform: uppercase; letter-spacing: 0.4px;
     }
+    .msg-meta-badges {
+      display: flex; align-items: center; gap: 6px;
+      text-transform: none; font-weight: 500;
+    }
+    .speed-badge {
+      background: rgba(88, 166, 255, 0.12);
+      color: var(--accent);
+      padding: 1px 6px; border-radius: 4px; font-size: 0.7rem;
+    }
+    .fallback-badge {
+      background: rgba(210, 153, 34, 0.18);
+      color: var(--warn);
+      padding: 1px 6px; border-radius: 4px; font-size: 0.7rem;
+    }
+
     .msg-bubble {
       padding: 12px 15px; border-radius: 12px; line-height: 1.55;
       font-size: 0.94rem; border: 1px solid var(--border);
@@ -201,24 +266,36 @@
     .msg.user .msg-bubble { background: var(--user-bg); }
     .msg.assistant .msg-bubble { background: var(--ai-bg); }
 
-    .msg-bubble a {
-      color: var(--accent);
-      text-decoration: underline;
-    }
+    .msg-bubble a { color: var(--accent); text-decoration: underline; }
     .msg-bubble a:hover { opacity: 0.85; }
-
     .msg-bubble img {
       max-width: 100%; border-radius: 8px; margin-top: 8px;
       display: block; cursor: zoom-in;
     }
 
-    .msg-actions { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+    .msg-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
     .msg-action-btn {
       background: transparent; color: var(--muted);
       border: 1px solid transparent; border-radius: 6px;
       padding: 3px 8px; font-size: 0.75rem; cursor: pointer;
     }
     .msg-action-btn:hover { color: var(--text); background: var(--panel); border-color: var(--border); }
+
+    .edit-area {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--accent); border-radius: 8px;
+      padding: 8px; font-family: inherit; font-size: 0.92rem;
+      resize: vertical; min-height: 60px; outline: none;
+    }
+    .edit-controls { display: flex; gap: 6px; margin-top: 6px; }
+    .edit-save-btn {
+      background: var(--accent-hover); color: #fff; border: none;
+      border-radius: 6px; padding: 5px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .edit-cancel-btn {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 12px; font-size: 0.8rem; cursor: pointer;
+    }
 
     .msg-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
     .msg-att-img {
@@ -252,7 +329,7 @@
       font-weight: 600; cursor: pointer;
     }
     .copy-btn:hover, .preview-btn:hover { background: var(--panel-hover); border-color: var(--accent); }
-    .preview-btn { color: #3fb950; border-color: rgba(63, 185, 80, 0.4); }
+    .preview-btn { color: var(--success); border-color: rgba(63, 185, 80, 0.4); }
 
     .typing-cursor::after {
       content: "▌"; display: inline-block; color: var(--accent);
@@ -372,7 +449,6 @@
       .sidebar { position: fixed; top: 0; left: 0; bottom: 0; transform: translateX(-100%); }
       .sidebar.open { transform: translateX(0); }
       .sidebar-close, .menu-btn { display: flex; }
-      .studio-label { display: none; }
       .msg-bubble { font-size: 0.92rem; padding: 11px 13px; }
       button#sendBtn, button#stopBtn { padding: 0 12px; }
       .icon-btn { width: 34px; height: 34px; font-size: 0.95rem; }
@@ -391,8 +467,17 @@
       <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">✕</button>
     </div>
     <button class="btn-new" id="newChatBtn">+ New Chat</button>
-    <input type="text" class="search-box" id="searchChats" placeholder="🔍 Search chats..." />
+    <input type="text" class="search-box" id="searchChats" placeholder="🔍 Search chats (Ctrl+K)..." />
     <div class="chat-list" id="chatList"></div>
+
+    <div class="memory-drawer">
+      <div class="memory-header" id="memoryToggle">
+        <span>🧠 Saved Facts Memory</span>
+        <span id="memoryArrow">▾</span>
+      </div>
+      <textarea class="memory-box" id="savedFactsInput" placeholder="e.g. Prefer single-file HTML, Windows 11, IST timezone..."></textarea>
+    </div>
+
     <div class="sidebar-footer">
       <div class="backup-row">
         <button class="backup-btn" id="exportBtn" type="button">⬇ Export</button>
@@ -400,7 +485,7 @@
         <input type="file" id="importFileInput" accept=".json" hidden />
       </div>
       <div class="status-pill">● Connected to nexus-api</div>
-      <div>All-Chat Memory • IndexedDB</div>
+      <div>All-Chat Memory • Auto-Fallback</div>
     </div>
   </aside>
 
@@ -408,7 +493,7 @@
     <header class="topbar">
       <div class="topbar-left">
         <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
-        <select id="model">
+        <select id="model" title="Select AI Model">
           <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite (Fastest)</option>
           <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
           <option value="gemini-3.7-flash">Gemini 3.7 Flash</option>
@@ -424,8 +509,17 @@
           <option value="gemini-canvas">Gemini Canvas</option>
           <option value="gemini-video">Gemini Video (Pro account)</option>
         </select>
+        <select id="persona" title="Select Persona Mode">
+          <option value="default" selected>✨ Default</option>
+          <option value="coder">💻 Coder</option>
+          <option value="teacher">📚 Teacher</option>
+          <option value="cricket">🏏 Cricket Analyst</option>
+          <option value="prompt">🎨 Prompt Enhancer</option>
+        </select>
       </div>
-      <div class="studio-label">Nexus AI Studio</div>
+      <div class="topbar-right">
+        <button class="md-export-btn" id="exportMdBtn" type="button" title="Export current chat as Markdown">📄 .md</button>
+      </div>
     </header>
 
     <section class="messages" id="messages"></section>
@@ -438,7 +532,7 @@
         <button class="icon-btn" id="micBtn" type="button" title="Voice input">🎤</button>
         <input type="file" id="cameraInputFallback" accept="image/*" capture="environment" hidden />
         <input type="file" id="fileInput" accept="image/*,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.java,.c,.cpp,.xml,.log" multiple hidden />
-        <textarea id="prompt" rows="1" placeholder="Ask Nexus AI anything..."></textarea>
+        <textarea id="prompt" rows="1" placeholder="Ask Nexus AI anything... (Enter to send, Shift+Enter newline)"></textarea>
         <button id="stopBtn" type="button">■ Stop</button>
         <button id="sendBtn" type="button">Send</button>
       </div>
@@ -488,24 +582,34 @@
 
   <script>
     const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
+    const FALLBACK_MODEL = "gemini-3.5-flash-lite";
     const LEGACY_STORAGE_KEY = "nexus_ai_chats_v2";
     const DB_NAME = "nexus_ai_db";
     const DB_STORE = "state";
     const DB_KEY = "chats_v1";
     const REQUEST_TIMEOUT_MS = 180000;
 
-    const SYSTEM_PROMPT = [
+    const BASE_SYSTEM_PROMPT = [
       "Always respond in clean, plain Markdown text.",
       "Always give the direct, complete, up-to-date answer right in your message (exact scores, overs, wickets, numbers, prices, weather, news, facts, steps).",
       "When citing sources or mentioning websites, include clickable Markdown links like [Site Name](https://example.com).",
-      "You have full access to the user's conversation history across models and a compact memory of their previous chats.",
-      "If the user switches models (for example from a text/math model to an image model like Gemini Image / Nano Banana) and says 'make an image of it', 'draw that', 'edit it', or refers to the previous turn, immediately fulfill the request using the prior context without asking clarifying questions.",
+      "You have full access to the user's conversation history across models and a compact memory of their previous chats and saved facts.",
+      "If the user switches models (for example from a text/math model to Gemini Image / Nano Banana) and says 'make an image of it', 'draw that', 'edit it', or refers to the previous turn, immediately fulfill the request using the prior context without asking clarifying questions.",
       "Do NOT use LaTeX formatting unless explicitly asked.",
       "For code, wrap it in triple backticks with the language name."
     ].join(" ");
 
+    const PERSONA_PROMPTS = {
+      default: "",
+      coder: "Persona: Expert Software Engineer. Prefer clean, complete, single-file copy-paste-ready solutions with zero unnecessary fluff.",
+      teacher: "Persona: Clear, patient Teacher. Explain step-by-step using simple analogies and brief examples.",
+      cricket: "Persona: Live Cricket Analyst. Always lead with exact live scores, overs, wickets, venue, status, and concise tactical insights.",
+      prompt: "Persona: AI Image & Video Prompt Engineer. Craft vivid, detailed, ready-to-use prompts specifying subject, lighting, camera angle, and style."
+    };
+
     let chats = [];
     let activeChatId = null;
+    let savedFacts = "";
     let isLoading = false;
     let db = null;
     let pendingAttachments = [];
@@ -517,6 +621,7 @@
     let isRecording = false;
     let codeStore = {};
     let searchQuery = "";
+    let editingIndex = null;
 
     const sidebarEl = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -524,14 +629,19 @@
     const sidebarClose = document.getElementById("sidebarClose");
     const chatListEl = document.getElementById("chatList");
     const searchChatsEl = document.getElementById("searchChats");
+    const savedFactsInput = document.getElementById("savedFactsInput");
+    const memoryToggle = document.getElementById("memoryToggle");
+    const memoryArrow = document.getElementById("memoryArrow");
     const messagesEl = document.getElementById("messages");
     const promptEl = document.getElementById("prompt");
     const sendBtn = document.getElementById("sendBtn");
     const stopBtn = document.getElementById("stopBtn");
     const modelEl = document.getElementById("model");
+    const personaEl = document.getElementById("persona");
     const newChatBtn = document.getElementById("newChatBtn");
     const exportBtn = document.getElementById("exportBtn");
     const importBtn = document.getElementById("importBtn");
+    const exportMdBtn = document.getElementById("exportMdBtn");
     const importFileInput = document.getElementById("importFileInput");
     const cameraBtn = document.getElementById("cameraBtn");
     const uploadBtn = document.getElementById("uploadBtn");
@@ -562,17 +672,68 @@
     sidebarClose.onclick = closeSidebar;
     sidebarOverlay.onclick = closeSidebar;
 
+    memoryToggle.onclick = () => {
+      savedFactsInput.classList.toggle("hidden");
+      memoryArrow.textContent = savedFactsInput.classList.contains("hidden") ? "▸" : "▾";
+    };
+    savedFactsInput.addEventListener("input", () => {
+      savedFacts = savedFactsInput.value;
+      saveChats();
+    });
+
     searchChatsEl.addEventListener("input", () => {
       searchQuery = searchChatsEl.value.trim().toLowerCase();
       renderSidebar();
     });
 
+    // Global Keyboard Shortcuts
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openSidebar();
+        searchChatsEl.focus();
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        createChat();
+      } else if (e.key === "Escape") {
+        if (isLoading && abortController) {
+          stoppedManually = true;
+          abortController.abort();
+        }
+        stopCameraStream();
+        cameraModal.classList.remove("open");
+        previewFrame.srcdoc = "";
+        previewModal.classList.remove("open");
+        lightboxModal.classList.remove("open");
+        editingIndex = null;
+        renderMessages();
+      }
+    });
+
     exportBtn.onclick = () => {
-      const blob = new Blob([JSON.stringify({ chats, activeChatId }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ chats, activeChatId, savedFacts }, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `nexus-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    exportMdBtn.onclick = () => {
+      const chat = getActiveChat();
+      const mdLines = [`# ${chat.title || "Nexus AI Chat"}\n`];
+      chat.messages.forEach((m) => {
+        const who = m.role === "user" ? "You" : "Nexus AI";
+        const meta = m.duration ? ` *(${m.duration})*` : "";
+        mdLines.push(`## ${who}${meta}\n\n${m.content || ""}\n\n---\n`);
+      });
+      const blob = new Blob([mdLines.join("\n")], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const safeTitle = (chat.title || "chat").replace(/[^a-z0-9-_]+/gi, "-").slice(0, 40);
+      a.download = `${safeTitle}.md`;
       a.click();
       URL.revokeObjectURL(url);
     };
@@ -588,8 +749,12 @@
           if (Array.isArray(parsed.chats)) {
             chats = parsed.chats;
             activeChatId = parsed.activeChatId || chats[0]?.id || null;
+            if (typeof parsed.savedFacts === "string") {
+              savedFacts = parsed.savedFacts;
+              savedFactsInput.value = savedFacts;
+            }
             saveChats(); renderSidebar(); renderMessages();
-            alert("Chats imported successfully!");
+            alert("Chats & memory imported successfully!");
           } else {
             alert("Invalid backup file format.");
           }
@@ -643,6 +808,38 @@
       const text = getActiveChat().messages[idx]?.content || "";
       const clean = cleanUnwantedLatex(cleanLongUrls(text)).replace(/```[\s\S]*?```/g, "code block").replace(/[*_#`]/g, "");
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(clean));
+    };
+
+    window.visualizeReply = function (idx) {
+      if (isLoading) return;
+      const chat = getActiveChat();
+      const msg = chat.messages[idx];
+      if (!msg || !msg.content) return;
+      modelEl.value = "gemini-image";
+      const snippet = String(msg.content).replace(/```[\s\S]*?```/g, "").replace(/\s+/g, " ").trim().slice(0, 350);
+      promptEl.value = `Create a clear, high-quality visual illustration of: ${snippet}`;
+      sendMessage();
+    };
+
+    window.startEditMessage = function (idx) {
+      if (isLoading) return;
+      editingIndex = idx;
+      renderMessages();
+    };
+    window.cancelEditMessage = function () {
+      editingIndex = null;
+      renderMessages();
+    };
+    window.saveAndResendEdit = async function (idx) {
+      const ta = document.getElementById(`edit-ta-${idx}`);
+      if (!ta) return;
+      const newText = ta.value.trim();
+      if (!newText) return;
+      const chat = getActiveChat();
+      chat.messages[idx].content = newText;
+      chat.messages = chat.messages.slice(0, idx + 1);
+      editingIndex = null;
+      await requestAssistantReply(chat);
     };
 
     function stopCameraStream() {
@@ -742,7 +939,7 @@
         } catch (e) { resolve(false); }
       });
     }
-    function saveChats() { idbSet(DB_KEY, { chats, activeChatId }); }
+    function saveChats() { idbSet(DB_KEY, { chats, activeChatId, savedFacts }); }
 
     async function initStorage() {
       try {
@@ -751,6 +948,7 @@
         if (saved && Array.isArray(saved.chats)) {
           chats = saved.chats;
           activeChatId = saved.activeChatId || chats[0]?.id || null;
+          savedFacts = typeof saved.savedFacts === "string" ? saved.savedFacts : "";
         } else {
           const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
           if (legacy) {
@@ -762,13 +960,14 @@
         try { chats = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "[]"); activeChatId = chats[0]?.id || null; }
         catch (err) { chats = []; }
       }
+      savedFactsInput.value = savedFacts;
       chats.forEach((chat) => {
         if (Array.isArray(chat.messages)) {
           chat.messages = chat.messages.filter((m) => !(m.role === "assistant" && m.content === "Thinking..."));
         }
       });
       if (chats.length === 0) {
-        const first = { id: Date.now().toString(), title: "New Chat", messages: [] };
+        const first = { id: Date.now().toString(), title: "New Chat", messages: [], pinned: false };
         chats.push(first);
         activeChatId = first.id;
       }
@@ -778,16 +977,17 @@
     }
 
     function createChat() {
-      const chat = { id: Date.now().toString(), title: "New Chat", messages: [] };
+      const chat = { id: Date.now().toString(), title: "New Chat", messages: [], pinned: false };
       chats.unshift(chat);
       activeChatId = chat.id;
+      editingIndex = null;
       saveChats(); renderSidebar(); renderMessages(); closeSidebar();
     }
     function getActiveChat() {
       let chat = chats.find((c) => c.id === activeChatId);
       if (!chat) {
         if (chats.length === 0) {
-          chat = { id: Date.now().toString(), title: "New Chat", messages: [] };
+          chat = { id: Date.now().toString(), title: "New Chat", messages: [], pinned: false };
           chats.push(chat);
         } else {
           chat = chats[0];
@@ -970,19 +1170,42 @@
 
     function renderSidebar() {
       chatListEl.innerHTML = "";
-      const filtered = chats.filter((c) => {
-        if (!searchQuery) return true;
-        return (c.title || "").toLowerCase().includes(searchQuery) ||
-               (c.messages || []).some((m) => (m.content || "").toLowerCase().includes(searchQuery));
-      });
+      const filtered = chats
+        .filter((c) => {
+          if (!searchQuery) return true;
+          return (c.title || "").toLowerCase().includes(searchQuery) ||
+                 (c.messages || []).some((m) => (m.content || "").toLowerCase().includes(searchQuery));
+        })
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
       filtered.forEach((chat) => {
         const item = document.createElement("div");
-        item.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
-        item.innerHTML = `<span class="chat-item-title">${escapeHtml(chat.title)}</span><button class="chat-item-del" title="Delete">✕</button>`;
+        item.className = "chat-item" + (chat.id === activeChatId ? " active" : "") + (chat.pinned ? " pinned" : "");
+        item.innerHTML = `
+          <span class="chat-item-title">${chat.pinned ? "📌 " : ""}${escapeHtml(chat.title)}</span>
+          <div class="chat-item-btns">
+            <button class="chat-icon-btn pin" title="${chat.pinned ? "Unpin" : "Pin"}">📌</button>
+            <button class="chat-icon-btn rename" title="Rename">✏️</button>
+            <button class="chat-icon-btn del" title="Delete">✕</button>
+          </div>
+        `;
         item.querySelector(".chat-item-title").onclick = () => {
-          activeChatId = chat.id; saveChats(); renderSidebar(); renderMessages(); closeSidebar();
+          activeChatId = chat.id; editingIndex = null; saveChats(); renderSidebar(); renderMessages(); closeSidebar();
         };
-        item.querySelector(".chat-item-del").onclick = (e) => {
+        item.querySelector(".pin").onclick = (e) => {
+          e.stopPropagation();
+          chat.pinned = !chat.pinned;
+          saveChats(); renderSidebar();
+        };
+        item.querySelector(".rename").onclick = (e) => {
+          e.stopPropagation();
+          const next = prompt("Rename chat:", chat.title);
+          if (next && next.trim()) {
+            chat.title = next.trim();
+            saveChats(); renderSidebar();
+          }
+        };
+        item.querySelector(".del").onclick = (e) => {
           e.stopPropagation();
           chats = chats.filter((c) => c.id !== chat.id);
           if (activeChatId === chat.id) activeChatId = chats[0]?.id || null;
@@ -1029,7 +1252,7 @@
         messagesEl.innerHTML = `
           <div class="welcome">
             <h1>Nexus AI</h1>
-            <p>Full cross-chat memory, seamless model switching, photo editing with Nano Banana, and live streaming.</p>
+            <p>All-chat memory, saved facts, personas, auto-fallback, edit & resend, and one-click Nano Banana visualization.</p>
             <div class="quick-chips">
               <button class="chip-btn" onclick="runQuickChip('Give me the latest live cricket scores right now', 'gemini-3.5-flash-lite')">🏏 Live Cricket</button>
               <button class="chip-btn" onclick="runQuickChip('Upcoming major football matches today', 'gemini-3.5-flash-lite')">⚽ Football Fixtures</button>
@@ -1045,15 +1268,44 @@
         const wrap = document.createElement("div");
         wrap.className = `msg ${m.role}`;
         const isLastAssistant = m.role === "assistant" && idx === chat.messages.length - 1 && !isLoading;
-        const actionsHtml = m.role === "assistant" && m.content !== "Thinking..."
-          ? `<div class="msg-actions">
-               <button class="msg-action-btn" onclick="speakText(${idx})" title="Read aloud">🔊 Read</button>
-               ${isLastAssistant ? `<button class="msg-action-btn" onclick="regenerateLast()" title="Regenerate response">↻ Regenerate</button>` : ""}
+
+        const badgesHtml = m.role === "assistant"
+          ? `<div class="msg-meta-badges">
+               ${m.fallbackUsed ? `<span class="fallback-badge">Fell back to Flash-Lite</span>` : ""}
+               ${m.duration ? `<span class="speed-badge">⚡ ${escapeHtml(m.duration)}</span>` : ""}
              </div>`
           : "";
+
+        let bubbleHtml = "";
+        let actionsHtml = "";
+
+        if (m.role === "user" && editingIndex === idx) {
+          bubbleHtml = `
+            <textarea class="edit-area" id="edit-ta-${idx}">${escapeHtml(m.content || "")}</textarea>
+            <div class="edit-controls">
+              <button class="edit-save-btn" onclick="saveAndResendEdit(${idx})">Save & Resend</button>
+              <button class="edit-cancel-btn" onclick="cancelEditMessage()">Cancel</button>
+            </div>
+          `;
+        } else {
+          bubbleHtml = m.role === "user" ? renderUserBubbleContent(m) : formatMarkdown(m.content);
+          if (m.role === "user" && !isLoading) {
+            actionsHtml = `<div class="msg-actions"><button class="msg-action-btn" onclick="startEditMessage(${idx})" title="Edit & Resend">✏️ Edit</button></div>`;
+          } else if (m.role === "assistant" && m.content !== "Thinking...") {
+            actionsHtml = `<div class="msg-actions">
+              <button class="msg-action-btn" onclick="speakText(${idx})" title="Read aloud">🔊 Read</button>
+              <button class="msg-action-btn" onclick="visualizeReply(${idx})" title="Generate image of this reply with Nano Banana">🎨 Visualize</button>
+              ${isLastAssistant ? `<button class="msg-action-btn" onclick="regenerateLast()" title="Regenerate response">↻ Regenerate</button>` : ""}
+            </div>`;
+          }
+        }
+
         wrap.innerHTML = `
-          <div class="msg-role">${m.role === "user" ? "You" : "Nexus AI"}</div>
-          <div class="msg-bubble">${m.role === "user" ? renderUserBubbleContent(m) : formatMarkdown(m.content)}</div>
+          <div class="msg-role-row">
+            <span>${m.role === "user" ? "You" : "Nexus AI"}</span>
+            ${badgesHtml}
+          </div>
+          <div class="msg-bubble">${bubbleHtml}</div>
           ${actionsHtml}
         `;
         messagesEl.appendChild(wrap);
@@ -1083,7 +1335,6 @@
       });
     }
 
-    // Build a compact memory of ALL other saved chats so every model knows past context
     function buildCrossChatMemory(currentChatId) {
       const otherChats = chats.filter((c) => c.id !== currentChatId && Array.isArray(c.messages) && c.messages.length > 0);
       if (otherChats.length === 0) return "";
@@ -1103,8 +1354,6 @@
 
     function buildApiMessages(chatMessages, isImageModel) {
       const lastIdx = chatMessages.length - 1;
-      // Find the most recent image URL from earlier in this chat (uploaded or AI-generated)
-      // so "edit it" / "change background" works smoothly on Nano Banana
       let lastPriorImageUrl = "";
       for (let k = lastIdx - 1; k >= 0; k--) {
         const prev = chatMessages[k];
@@ -1134,7 +1383,6 @@
           if (fileBlocks.length > 0) combinedText += fileBlocks.join("");
         }
 
-        // Latest user message: send uploaded images, OR auto-attach the most recent chat image if editing with Nano Banana
         if (idx === lastIdx) {
           if (images.length > 0) {
             const contentParts = [{ type: "text", text: combinedText || "Edit or analyze this image as requested." }];
@@ -1200,6 +1448,30 @@
       }
     };
 
+    async function callModel(targetModel, systemContent, apiMessages, signal) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal,
+        body: JSON.stringify({
+          model: targetModel,
+          stream: true,
+          messages: [{ role: "system", content: systemContent }, ...apiMessages]
+        })
+      });
+
+      if (!res.ok) {
+        const rawErr = await res.text();
+        let errMsg = rawErr.slice(0, 220) || `HTTP ${res.status}`;
+        try {
+          const parsedErr = JSON.parse(rawErr);
+          errMsg = parsedErr?.error?.message || parsedErr?.error || errMsg;
+        } catch (e) {}
+        throw new Error(errMsg);
+      }
+      return res;
+    }
+
     async function requestAssistantReply(chat) {
       isLoading = true;
       stoppedManually = false;
@@ -1207,11 +1479,12 @@
       stopBtn.style.display = "inline-block";
       abortController = new AbortController();
 
+      const startTime = performance.now();
       const timeoutId = setTimeout(() => {
         if (abortController) abortController.abort();
       }, REQUEST_TIMEOUT_MS);
 
-      chat.messages.push({ role: "assistant", content: "Thinking..." });
+      chat.messages.push({ role: "assistant", content: "Thinking...", duration: "", fallbackUsed: false });
       saveChats();
       renderSidebar();
       renderMessages();
@@ -1221,38 +1494,39 @@
         return bubbles[bubbles.length - 1] || null;
       };
 
-      try {
-        const isImageModel = modelEl.value === "gemini-image" || modelEl.value === "gemini-gif";
-        const crossChatMemory = buildCrossChatMemory(chat.id);
-        const apiMessages = buildApiMessages(chat.messages.slice(0, -1).slice(-20), isImageModel);
-        const res = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: abortController.signal,
-          body: JSON.stringify({
-            model: modelEl.value,
-            stream: true,
-            messages: [{ role: "system", content: SYSTEM_PROMPT + crossChatMemory }, ...apiMessages]
-          })
-        });
+      const chosenModel = modelEl.value;
+      const isImageModel = chosenModel === "gemini-image" || chosenModel === "gemini-gif";
+      const personaText = PERSONA_PROMPTS[personaEl.value] || "";
+      const factsBlock = savedFacts.trim() ? `\n\n--- User Saved Facts ---\n${savedFacts.trim()}\n--- End Saved Facts ---` : "";
+      const systemContent = [BASE_SYSTEM_PROMPT, personaText].filter(Boolean).join(" ") + factsBlock + buildCrossChatMemory(chat.id);
+      const apiMessages = buildApiMessages(chat.messages.slice(0, -1).slice(-20), isImageModel);
 
-        if (!res.ok) {
-          const rawErr = await res.text();
-          let errMsg = rawErr.slice(0, 220) || `HTTP ${res.status}`;
-          try {
-            const parsedErr = JSON.parse(rawErr);
-            errMsg = parsedErr?.error?.message || parsedErr?.error || errMsg;
-          } catch (e) {}
-          throw new Error(errMsg);
+      let res = null;
+      let fallbackUsed = false;
+
+      try {
+        try {
+          res = await callModel(chosenModel, systemContent, apiMessages, abortController.signal);
+        } catch (primaryErr) {
+          if (primaryErr.name === "AbortError" && stoppedManually) throw primaryErr;
+          if (chosenModel !== FALLBACK_MODEL) {
+            fallbackUsed = true;
+            res = await callModel(FALLBACK_MODEL, systemContent, apiMessages, abortController.signal);
+          } else {
+            throw primaryErr;
+          }
         }
 
         const contentType = res.headers.get("content-type") || "";
         const isStream = res.body && (contentType.includes("text/event-stream") || contentType.includes("stream"));
+        const lastMsg = chat.messages[chat.messages.length - 1];
+        lastMsg.fallbackUsed = fallbackUsed;
 
         if (!isStream) {
           const rawText = await res.text();
           const reply = extractReplyFromRaw(rawText) || "No response received from server.";
-          chat.messages[chat.messages.length - 1].content = reply;
+          lastMsg.content = reply;
+          lastMsg.duration = `${((performance.now() - startTime) / 1000).toFixed(1)}s`;
           saveChats();
           const lastBubble = getLastBubble();
           if (lastBubble) await typewriteLastMessage(reply, lastBubble);
@@ -1287,7 +1561,7 @@
                   "";
                 if (delta) {
                   fullReply += delta;
-                  chat.messages[chat.messages.length - 1].content = fullReply;
+                  lastMsg.content = fullReply;
                   if (!lastBubble) lastBubble = getLastBubble();
                   if (lastBubble) {
                     lastBubble.innerHTML = formatMarkdown(fullReply);
@@ -1299,14 +1573,16 @@
           }
 
           if (lastBubble) lastBubble.classList.remove("typing-cursor");
-          chat.messages[chat.messages.length - 1].content = fullReply || "No response received from server.";
+          lastMsg.content = fullReply || "No response received from server.";
+          lastMsg.duration = `${((performance.now() - startTime) / 1000).toFixed(1)}s`;
           saveChats();
         }
       } catch (err) {
-        const errMsg = err.name === "AbortError"
+        const lastMsg = chat.messages[chat.messages.length - 1];
+        lastMsg.content = err.name === "AbortError"
           ? (stoppedManually ? "*(Generation stopped.)*" : "Error: Request timed out after 3 minutes. Try again or switch model.")
           : `Error: ${err.message}\n\n*(Tip: If Render just woke up from sleep, wait 10 seconds and try sending again.)*`;
-        chat.messages[chat.messages.length - 1].content = errMsg;
+        lastMsg.duration = `${((performance.now() - startTime) / 1000).toFixed(1)}s`;
         saveChats();
       } finally {
         clearTimeout(timeoutId);
