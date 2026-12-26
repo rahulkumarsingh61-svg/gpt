@@ -201,6 +201,14 @@
     .msg.user .msg-bubble { background: var(--user-bg); }
     .msg.assistant .msg-bubble { background: var(--ai-bg); }
 
+    .msg-bubble a {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .msg-bubble a:hover {
+      opacity: 0.85;
+    }
+
     .msg-bubble img {
       max-width: 100%; border-radius: 8px; margin-top: 8px;
       display: block; cursor: zoom-in;
@@ -491,9 +499,7 @@
     const SYSTEM_PROMPT = [
       "Always respond in clean, plain Markdown text.",
       "Always give the direct, complete, up-to-date answer right in your message (exact scores, overs, wickets, numbers, prices, weather, news, facts, steps).",
-      "NEVER reply with raw URLs, long tracking links, or Google redirect links.",
-      "NEVER tell the user to check a link or visit a URL.",
-      "If you reference a source, mention only its short name (e.g. Cricbuzz, ESPN, BBC) without any URL.",
+      "When citing sources or mentioning websites, include clickable Markdown links like [Site Name](https://example.com).",
       "Do NOT use LaTeX formatting unless explicitly asked.",
       "For code, wrap it in triple backticks with the language name."
     ].join(" ");
@@ -799,20 +805,8 @@
     }
     function cleanLongUrls(text) {
       let s = String(text || "");
-      const images = [];
-      s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+)\)/g, (match) => {
-        const token = `%%NEXUS_IMG_${images.length}%%`;
-        images.push(match);
-        return token;
-      });
-      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1");
-      s = s.replace(/https?:\/\/[^\s<>)\]]+/g, (url) => {
-        if (url.includes("google.com/url") || url.includes("googleusercontent.com") || url.length > 45) return "";
-        return url;
-      });
       s = s.replace(/\(\s*\)/g, "").replace(/\[\s*\]/g, "");
       s = s.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-      images.forEach((img, idx) => { s = s.replace(`%%NEXUS_IMG_${idx}%%`, img); });
       return s;
     }
     function cleanUnwantedLatex(text) {
@@ -947,7 +941,7 @@
         }
         let html = escapeHtml(cleanUnwantedLatex(cleanLongUrls(part)));
         html = html.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+)\)/g, '<img src="$2" alt="$1" />');
-        html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1");
+        html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
         html = html.replace(/`([^`]+)`/g, '<code style="background:#090d13;padding:2px 5px;border-radius:4px">$1</code>');
         html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/(^|[^\*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
