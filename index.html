@@ -205,9 +205,7 @@
       color: var(--accent);
       text-decoration: underline;
     }
-    .msg-bubble a:hover {
-      opacity: 0.85;
-    }
+    .msg-bubble a:hover { opacity: 0.85; }
 
     .msg-bubble img {
       max-width: 100%; border-radius: 8px; margin-top: 8px;
@@ -402,7 +400,7 @@
         <input type="file" id="importFileInput" accept=".json" hidden />
       </div>
       <div class="status-pill">● Connected to nexus-api</div>
-      <div>Free Tier • Saved in IndexedDB</div>
+      <div>All-Chat Memory • IndexedDB</div>
     </div>
   </aside>
 
@@ -500,6 +498,8 @@
       "Always respond in clean, plain Markdown text.",
       "Always give the direct, complete, up-to-date answer right in your message (exact scores, overs, wickets, numbers, prices, weather, news, facts, steps).",
       "When citing sources or mentioning websites, include clickable Markdown links like [Site Name](https://example.com).",
+      "You have full access to the user's conversation history across models and a compact memory of their previous chats.",
+      "If the user switches models (for example from a text/math model to an image model like Gemini Image / Nano Banana) and says 'make an image of it', 'draw that', 'edit it', or refers to the previous turn, immediately fulfill the request using the prior context without asking clarifying questions.",
       "Do NOT use LaTeX formatting unless explicitly asked.",
       "For code, wrap it in triple backticks with the language name."
     ].join(" ");
@@ -1029,7 +1029,7 @@
         messagesEl.innerHTML = `
           <div class="welcome">
             <h1>Nexus AI</h1>
-            <p>Ask anything, snap a live photo, speak with your mic, or preview live HTML apps.</p>
+            <p>Full cross-chat memory, seamless model switching, photo editing with Nano Banana, and live streaming.</p>
             <div class="quick-chips">
               <button class="chip-btn" onclick="runQuickChip('Give me the latest live cricket scores right now', 'gemini-3.5-flash-lite')">🏏 Live Cricket</button>
               <button class="chip-btn" onclick="runQuickChip('Upcoming major football matches today', 'gemini-3.5-flash-lite')">⚽ Football Fixtures</button>
@@ -1083,27 +1083,76 @@
       });
     }
 
-    function buildApiMessages(chatMessages) {
+    // Build a compact memory of ALL other saved chats so every model knows past context
+    function buildCrossChatMemory(currentChatId) {
+      const otherChats = chats.filter((c) => c.id !== currentChatId && Array.isArray(c.messages) && c.messages.length > 0);
+      if (otherChats.length === 0) return "";
+      const snippets = otherChats.slice(0, 8).map((c) => {
+        const recent = c.messages.slice(-4).map((m) => {
+          const cleanText = String(m.content || "")
+            .replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/g, "[image]")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 140);
+          return `${m.role === "user" ? "User" : "AI"}: ${cleanText}`;
+        }).join(" | ");
+        return `- [${c.title}]: ${recent}`;
+      });
+      return `\n\n--- Memory from other saved chats ---\n${snippets.join("\n")}\n--- End Memory ---`;
+    }
+
+    function buildApiMessages(chatMessages, isImageModel) {
       const lastIdx = chatMessages.length - 1;
+      // Find the most recent image URL from earlier in this chat (uploaded or AI-generated)
+      // so "edit it" / "change background" works smoothly on Nano Banana
+      let lastPriorImageUrl = "";
+      for (let k = lastIdx - 1; k >= 0; k--) {
+        const prev = chatMessages[k];
+        if (prev.role === "user" && Array.isArray(prev.attachments)) {
+          const imgAtt = prev.attachments.find((a) => a.type === "image" && a.dataUrl);
+          if (imgAtt) { lastPriorImageUrl = imgAtt.dataUrl; break; }
+        }
+        if (prev.role === "assistant" && typeof prev.content === "string") {
+          const match = prev.content.match(/!\[[^\]]*\]\((data:image\/[a-zA-Z0-9.+-]+;base64,[^\s)]+|https?:\/\/[^\s)]+)\)/);
+          if (match && match[1]) { lastPriorImageUrl = match[1]; break; }
+        }
+      }
+
       return chatMessages.map((m, idx) => {
         if (m.role === "assistant") {
           return {
             role: "assistant",
-            content: String(m.content).replace(/!\[([^\]]*)\]\(data:image\/[^)]+\)/g, "[Generated image omitted from history]")
+            content: String(m.content).replace(/!\[([^\]]*)\]\(data:image\/[^)]+\)/g, "[Generated image from previous turn]")
           };
         }
         const hasAttachments = Array.isArray(m.attachments) && m.attachments.length > 0;
-        if (!hasAttachments) return { role: "user", content: m.content };
+        const images = hasAttachments ? m.attachments.filter((a) => a.type === "image" && a.dataUrl) : [];
         let combinedText = m.content || "";
-        const fileBlocks = m.attachments.filter((a) => a.type === "file")
-          .map((a) => `\n\n--- Attached File: ${a.name} ---\n${a.text}\n--- End File ---`);
-        if (fileBlocks.length > 0) combinedText += fileBlocks.join("");
-        const images = m.attachments.filter((a) => a.type === "image" && a.dataUrl);
-        if (images.length > 0 && idx === lastIdx) {
-          const contentParts = [{ type: "text", text: combinedText || "Please analyze this image." }];
-          images.forEach((img) => contentParts.push({ type: "image_url", image_url: { url: img.dataUrl } }));
-          return { role: "user", content: contentParts };
+        if (hasAttachments) {
+          const fileBlocks = m.attachments.filter((a) => a.type === "file")
+            .map((a) => `\n\n--- Attached File: ${a.name} ---\n${a.text}\n--- End File ---`);
+          if (fileBlocks.length > 0) combinedText += fileBlocks.join("");
         }
+
+        // Latest user message: send uploaded images, OR auto-attach the most recent chat image if editing with Nano Banana
+        if (idx === lastIdx) {
+          if (images.length > 0) {
+            const contentParts = [{ type: "text", text: combinedText || "Edit or analyze this image as requested." }];
+            images.forEach((img) => contentParts.push({ type: "image_url", image_url: { url: img.dataUrl } }));
+            return { role: "user", content: contentParts };
+          }
+          if (isImageModel && lastPriorImageUrl && /\b(edit|change|modify|add|remove|replace|make it|color|background|style|this image|that image|this photo|that photo)\b/i.test(combinedText)) {
+            return {
+              role: "user",
+              content: [
+                { type: "text", text: combinedText },
+                { type: "image_url", image_url: { url: lastPriorImageUrl } }
+              ]
+            };
+          }
+          return { role: "user", content: combinedText };
+        }
+
         return { role: "user", content: combinedText + (images.length > 0 ? `\n[${images.length} image(s) attached earlier]` : "") };
       });
     }
@@ -1173,7 +1222,9 @@
       };
 
       try {
-        const apiMessages = buildApiMessages(chat.messages.slice(0, -1).slice(-6));
+        const isImageModel = modelEl.value === "gemini-image" || modelEl.value === "gemini-gif";
+        const crossChatMemory = buildCrossChatMemory(chat.id);
+        const apiMessages = buildApiMessages(chat.messages.slice(0, -1).slice(-20), isImageModel);
         const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1181,7 +1232,7 @@
           body: JSON.stringify({
             model: modelEl.value,
             stream: true,
-            messages: [{ role: "system", content: SYSTEM_PROMPT }, ...apiMessages]
+            messages: [{ role: "system", content: SYSTEM_PROMPT + crossChatMemory }, ...apiMessages]
           })
         });
 
