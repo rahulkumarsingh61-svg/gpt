@@ -485,7 +485,7 @@
         <input type="file" id="importFileInput" accept=".json" hidden />
       </div>
       <div class="status-pill">● Connected to nexus-api</div>
-      <div>All-Chat Memory • Auto-Fallback</div>
+      <div>All-Chat Memory • Smart Fallback</div>
     </div>
   </aside>
 
@@ -583,6 +583,13 @@
   <script>
     const API_URL = "https://nexus-api.rahulkumarsingh61.workers.dev/v1/chat/completions";
     const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+    const NON_STREAM_MODELS = new Set([
+      "gemini-image",
+      "gemini-gif",
+      "gemini-music",
+      "gemini-canvas",
+      "gemini-video"
+    ]);
     const LEGACY_STORAGE_KEY = "nexus_ai_chats_v2";
     const DB_NAME = "nexus_ai_db";
     const DB_STORE = "state";
@@ -686,7 +693,6 @@
       renderSidebar();
     });
 
-    // Global Keyboard Shortcuts
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -1252,7 +1258,7 @@
         messagesEl.innerHTML = `
           <div class="welcome">
             <h1>Nexus AI</h1>
-            <p>All-chat memory, saved facts, personas, auto-fallback, edit & resend, and one-click Nano Banana visualization.</p>
+            <p>All-chat memory, saved facts, personas, non-stream media support, edit & resend, and Nano Banana visualization.</p>
             <div class="quick-chips">
               <button class="chip-btn" onclick="runQuickChip('Give me the latest live cricket scores right now', 'gemini-3.5-flash-lite')">🏏 Live Cricket</button>
               <button class="chip-btn" onclick="runQuickChip('Upcoming major football matches today', 'gemini-3.5-flash-lite')">⚽ Football Fixtures</button>
@@ -1335,16 +1341,17 @@
       });
     }
 
+    // Lighter cross-chat memory (top 4 other chats) to prevent oversized prompts on new chats
     function buildCrossChatMemory(currentChatId) {
       const otherChats = chats.filter((c) => c.id !== currentChatId && Array.isArray(c.messages) && c.messages.length > 0);
       if (otherChats.length === 0) return "";
-      const snippets = otherChats.slice(0, 8).map((c) => {
-        const recent = c.messages.slice(-4).map((m) => {
+      const snippets = otherChats.slice(0, 4).map((c) => {
+        const recent = c.messages.slice(-2).map((m) => {
           const cleanText = String(m.content || "")
             .replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/g, "[image]")
             .replace(/\s+/g, " ")
             .trim()
-            .slice(0, 140);
+            .slice(0, 100);
           return `${m.role === "user" ? "User" : "AI"}: ${cleanText}`;
         }).join(" | ");
         return `- [${c.title}]: ${recent}`;
@@ -1448,14 +1455,14 @@
       }
     };
 
-    async function callModel(targetModel, systemContent, apiMessages, signal) {
+    async function callModel(targetModel, systemContent, apiMessages, signal, useStream) {
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal,
         body: JSON.stringify({
           model: targetModel,
-          stream: true,
+          stream: useStream,
           messages: [{ role: "system", content: systemContent }, ...apiMessages]
         })
       });
@@ -1495,7 +1502,10 @@
       };
 
       const chosenModel = modelEl.value;
+      const isMediaModel = NON_STREAM_MODELS.has(chosenModel);
       const isImageModel = chosenModel === "gemini-image" || chosenModel === "gemini-gif";
+      const useStream = !isMediaModel;
+
       const personaText = PERSONA_PROMPTS[personaEl.value] || "";
       const factsBlock = savedFacts.trim() ? `\n\n--- User Saved Facts ---\n${savedFacts.trim()}\n--- End Saved Facts ---` : "";
       const systemContent = [BASE_SYSTEM_PROMPT, personaText].filter(Boolean).join(" ") + factsBlock + buildCrossChatMemory(chat.id);
@@ -1506,12 +1516,27 @@
 
       try {
         try {
-          res = await callModel(chosenModel, systemContent, apiMessages, abortController.signal);
+          res = await callModel(chosenModel, systemContent, apiMessages, abortController.signal, useStream);
         } catch (primaryErr) {
           if (primaryErr.name === "AbortError" && stoppedManually) throw primaryErr;
-          if (chosenModel !== FALLBACK_MODEL) {
+
+          const errText = String(primaryErr.message || "");
+          // Retry once on transient "no content frame" or 502 error for the SAME model
+          if (!isMediaModel && /no content frame|idle timeout|502/i.test(errText)) {
+            try {
+              res = await callModel(chosenModel, systemContent, apiMessages, abortController.signal, useStream);
+            } catch (retryErr) {
+              if (chosenModel !== FALLBACK_MODEL) {
+                fallbackUsed = true;
+                res = await callModel(FALLBACK_MODEL, systemContent, apiMessages, abortController.signal, true);
+              } else {
+                throw retryErr;
+              }
+            }
+          } else if (!isMediaModel && chosenModel !== FALLBACK_MODEL) {
+            // Only fall back to Flash-Lite for text models, NEVER for Music/GIF/Canvas/Image/Video
             fallbackUsed = true;
-            res = await callModel(FALLBACK_MODEL, systemContent, apiMessages, abortController.signal);
+            res = await callModel(FALLBACK_MODEL, systemContent, apiMessages, abortController.signal, true);
           } else {
             throw primaryErr;
           }
@@ -1581,7 +1606,7 @@
         const lastMsg = chat.messages[chat.messages.length - 1];
         lastMsg.content = err.name === "AbortError"
           ? (stoppedManually ? "*(Generation stopped.)*" : "Error: Request timed out after 3 minutes. Try again or switch model.")
-          : `Error: ${err.message}\n\n*(Tip: If Render just woke up from sleep, wait 10 seconds and try sending again.)*`;
+          : `Error: ${err.message}\n\n*(Tip: Media models like Music/GIF/Video depend on your Render backend account & proxy health.)*`;
         lastMsg.duration = `${((performance.now() - startTime) / 1000).toFixed(1)}s`;
         saveChats();
       } finally {
