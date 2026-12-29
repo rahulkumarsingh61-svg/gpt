@@ -655,7 +655,7 @@
     const DB_NAME = "nexus_ai_db";
     const DB_STORE = "state";
     const DB_KEY = "chats_v1";
-    const REQUEST_TIMEOUT_MS = 180000;
+    const REQUEST_TIMEOUT_MS = 0; // 0 = no frontend timeout (cancel anytime with Stop button)
 
     const BASE_SYSTEM_PROMPT = [
       "Always respond in clean, plain Markdown text.",
@@ -1659,9 +1659,9 @@
       abortController = new AbortController();
 
       const startTime = performance.now();
-      const timeoutId = setTimeout(() => {
-        if (abortController) abortController.abort();
-      }, REQUEST_TIMEOUT_MS);
+      const timeoutId = REQUEST_TIMEOUT_MS > 0
+        ? setTimeout(() => { if (abortController) abortController.abort(); }, REQUEST_TIMEOUT_MS)
+        : null;
 
       chat.messages.push({ role: "assistant", content: "Thinking...", duration: "", fallbackUsed: false });
       saveChats();
@@ -1775,12 +1775,12 @@
       } catch (err) {
         const lastMsg = chat.messages[chat.messages.length - 1];
         lastMsg.content = err.name === "AbortError"
-          ? (stoppedManually ? "*(Generation stopped.)*" : "Error: Request timed out after 3 minutes. Try again or switch model.")
+          ? (stoppedManually ? "*(Generation stopped.)*" : "Error: Request aborted by timeout.")
           : `Error: ${err.message}\n\n*(Tip: Media models like Music/GIF/Video depend on your Render backend account & proxy health.)*`;
         lastMsg.duration = `${((performance.now() - startTime) / 1000).toFixed(1)}s`;
         saveChats();
       } finally {
-        clearTimeout(timeoutId);
+        if (timeoutId) clearTimeout(timeoutId);
         isLoading = false;
         abortController = null;
         stopBtn.style.display = "none";
