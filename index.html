@@ -273,6 +273,67 @@
       display: block; cursor: zoom-in;
     }
 
+    /* Video, Music & Canvas cards */
+    .media-card {
+      margin: 10px 0;
+      background: #090d13;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .media-card video {
+      width: 100%;
+      max-height: 480px;
+      border-radius: 8px;
+      display: block;
+      background: #000;
+    }
+    .media-card audio {
+      width: 100%;
+      display: block;
+      margin: 4px 0;
+    }
+    .media-download {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 4px 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .media-download:hover { border-color: var(--accent); }
+
+    .canvas-card {
+      margin: 10px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #090d13;
+    }
+    .canvas-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 12px;
+      background: #1c2128;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .canvas-bar-btns { display: flex; gap: 6px; }
+    .canvas-frame {
+      width: 100%;
+      height: 420px;
+      border: none;
+      background: #fff;
+      display: block;
+    }
+
     .msg-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
     .msg-action-btn {
       background: transparent; color: var(--muted);
@@ -812,7 +873,10 @@
       if (!window.speechSynthesis) return alert("Read aloud not supported in this browser.");
       window.speechSynthesis.cancel();
       const text = getActiveChat().messages[idx]?.content || "";
-      const clean = cleanUnwantedLatex(cleanLongUrls(text)).replace(/```[\s\S]*?```/g, "code block").replace(/[*_#`]/g, "");
+      const clean = cleanUnwantedLatex(cleanLongUrls(text))
+        .replace(/data:(?:image|video|audio)\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "")
+        .replace(/```[\s\S]*?```/g, "code block")
+        .replace(/[*_#`]/g, "");
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(clean));
     };
 
@@ -1028,6 +1092,48 @@
       return s;
     }
 
+    function buildVideoCard(src) {
+      return `
+        <div class="media-card">
+          <video controls playsinline preload="metadata" src="${src}"></video>
+          <a class="media-download" href="${src}" download="nexus-video.mp4">⬇ Download Video</a>
+        </div>`;
+    }
+
+    function buildAudioCard(src) {
+      return `
+        <div class="media-card">
+          <audio controls preload="metadata" src="${src}"></audio>
+          <a class="media-download" href="${src}" download="nexus-music.mp3">⬇ Download Audio</a>
+        </div>`;
+    }
+
+    function buildCanvasCard(htmlCode) {
+      const id = "cv-" + Math.random().toString(36).slice(2, 9);
+      codeStore[id] = htmlCode;
+      return `
+        <div class="canvas-card">
+          <div class="canvas-bar">
+            <span>🎨 Canvas Live Preview</span>
+            <div class="canvas-bar-btns">
+              <button class="preview-btn" type="button" onclick="toggleCanvasView('${id}', 'preview')">▶ Preview</button>
+              <button class="copy-btn" type="button" onclick="toggleCanvasView('${id}', 'code')">Code</button>
+              <button class="copy-btn" type="button" onclick="copyCode('${id}-code', this)">Copy</button>
+            </div>
+          </div>
+          <iframe id="${id}-frame" class="canvas-frame" sandbox="allow-scripts allow-forms allow-modals" srcdoc="${escapeHtml(htmlCode)}"></iframe>
+          <pre id="${id}-pre" style="display:none; margin:0; border:none; border-radius:0;"><code id="${id}-code">${escapeHtml(htmlCode)}</code></pre>
+        </div>`;
+    }
+
+    window.toggleCanvasView = function (id, mode) {
+      const frame = document.getElementById(id + "-frame");
+      const pre = document.getElementById(id + "-pre");
+      if (!frame || !pre) return;
+      frame.style.display = mode === "preview" ? "block" : "none";
+      pre.style.display = mode === "code" ? "block" : "none";
+    };
+
     function renderSportsWidget(title, data) {
       try {
         const events = Array.isArray(data?.events) ? data.events : [];
@@ -1120,7 +1226,48 @@
 
     function formatMarkdown(text) {
       const widgets = [];
-      let processed = extractSportsWidgets(String(text || ""), widgets).replace(/<[A-Za-z][A-Za-z0-9]*\s*\/>/g, "");
+      const stash = (html) => {
+        const token = `%%NEXUS_WIDGET_${widgets.length}%%`;
+        widgets.push(html);
+        return token;
+      };
+
+      let processed = String(text || "");
+
+      // 1. Intercept Markdown-wrapped Video / Audio before escaping or regex breaks on huge base64
+      processed = processed.replace(
+        /!?\[[^\]]*\]\((data:video\/[^;]+;base64,[A-Za-z0-9+/=\s]+|https?:\/\/[^\s)]+\.(?:mp4|webm|mov)(?:\?[^\s)]*)?)\)/gi,
+        (_, src) => stash(buildVideoCard(src.replace(/\s+/g, "")))
+      );
+      processed = processed.replace(
+        /!?\[[^\]]*\]\((data:audio\/[^;]+;base64,[A-Za-z0-9+/=\s]+|https?:\/\/[^\s)]+\.(?:mp3|wav|ogg|m4a|flac)(?:\?[^\s)]*)?)\)/gi,
+        (_, src) => stash(buildAudioCard(src.replace(/\s+/g, "")))
+      );
+
+      // 2. Intercept bare raw base64 Video / Audio / Image strings
+      processed = processed.replace(
+        /(?<![="'(])(data:video\/(?:mp4|webm|quicktime|ogg);base64,[A-Za-z0-9+/=]+)/gi,
+        (_, src) => stash(buildVideoCard(src))
+      );
+      processed = processed.replace(
+        /(?<![="'(])(data:audio\/(?:mpeg|mp3|wav|ogg|mp4|x-m4a|webm|aac);base64,[A-Za-z0-9+/=]+)/gi,
+        (_, src) => stash(buildAudioCard(src))
+      );
+
+      // 3. Intercept HTML Canvas (both fenced ```html ... ``` and raw <!DOCTYPE html>...</html>)
+      processed = processed.replace(
+        /```(?:html|htm)?\s*\n?([\s\S]*?(?:<!DOCTYPE html|<html)[\s\S]*?<\/html>)\s*```/gi,
+        (_, code) => stash(buildCanvasCard(code.trim()))
+      );
+      if (/<!DOCTYPE html|<html[\s>]/i.test(processed) && /<\/html>/i.test(processed)) {
+        processed = processed.replace(
+          /(<!DOCTYPE html[\s\S]*?<\/html>|<html[\s>][\s\S]*?<\/html>)/gi,
+          (_, code) => stash(buildCanvasCard(code.trim()))
+        );
+      }
+
+      // 4. Sports widgets + normal markdown pipeline
+      processed = extractSportsWidgets(processed, widgets).replace(/<[A-Za-z][A-Za-z0-9]*\s*\/>/g, "");
       const parts = processed.split(/(```[\s\S]*?```)/g);
       let out = parts.map((part) => {
         if (part.startsWith("```") && part.endsWith("```")) {
@@ -1321,7 +1468,14 @@
 
     function typewriteLastMessage(fullText, targetBubble) {
       return new Promise((resolve) => {
-        if (!targetBubble || fullText.includes("data:image/") || fullText.includes('{"events"')) {
+        if (
+          !targetBubble ||
+          fullText.includes("data:image/") ||
+          fullText.includes("data:video/") ||
+          fullText.includes("data:audio/") ||
+          /<!DOCTYPE html|<html[\s>]/i.test(fullText) ||
+          fullText.includes('{"events"')
+        ) {
           if (targetBubble) targetBubble.innerHTML = formatMarkdown(fullText);
           messagesEl.scrollTop = messagesEl.scrollHeight;
           return resolve();
@@ -1341,7 +1495,6 @@
       });
     }
 
-    // Lighter cross-chat memory (top 4 other chats) to prevent oversized prompts on new chats
     function buildCrossChatMemory(currentChatId) {
       const otherChats = chats.filter((c) => c.id !== currentChatId && Array.isArray(c.messages) && c.messages.length > 0);
       if (otherChats.length === 0) return "";
@@ -1349,6 +1502,8 @@
         const recent = c.messages.slice(-2).map((m) => {
           const cleanText = String(m.content || "")
             .replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/g, "[image]")
+            .replace(/data:video\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[video]")
+            .replace(/data:audio\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[audio]")
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, 100);
@@ -1378,7 +1533,10 @@
         if (m.role === "assistant") {
           return {
             role: "assistant",
-            content: String(m.content).replace(/!\[([^\]]*)\]\(data:image\/[^)]+\)/g, "[Generated image from previous turn]")
+            content: String(m.content)
+              .replace(/!\[([^\]]*)\]\(data:image\/[^)]+\)/g, "[Generated image from previous turn]")
+              .replace(/data:video\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[Generated video from previous turn]")
+              .replace(/data:audio\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[Generated audio from previous turn]")
           };
         }
         const hasAttachments = Array.isArray(m.attachments) && m.attachments.length > 0;
@@ -1521,7 +1679,6 @@
           if (primaryErr.name === "AbortError" && stoppedManually) throw primaryErr;
 
           const errText = String(primaryErr.message || "");
-          // Retry once on transient "no content frame" or 502 error for the SAME model
           if (!isMediaModel && /no content frame|idle timeout|502/i.test(errText)) {
             try {
               res = await callModel(chosenModel, systemContent, apiMessages, abortController.signal, useStream);
@@ -1534,7 +1691,6 @@
               }
             }
           } else if (!isMediaModel && chosenModel !== FALLBACK_MODEL) {
-            // Only fall back to Flash-Lite for text models, NEVER for Music/GIF/Canvas/Image/Video
             fallbackUsed = true;
             res = await callModel(FALLBACK_MODEL, systemContent, apiMessages, abortController.signal, true);
           } else {
