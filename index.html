@@ -874,7 +874,7 @@
       window.speechSynthesis.cancel();
       const text = getActiveChat().messages[idx]?.content || "";
       const clean = cleanUnwantedLatex(cleanLongUrls(text))
-        .replace(/data:(?:image|video|audio)\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "")
+        .replace(/data:(?:image|video|audio|application)\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "")
         .replace(/```[\s\S]*?```/g, "code block")
         .replace(/[*_#`]/g, "");
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(clean));
@@ -1234,6 +1234,16 @@
 
       let processed = String(text || "");
 
+      // 0. Catch broken raw protobuf / octet-stream blobs from gemini-web2api instead of dumping infinite base64
+      processed = processed.replace(
+        /!?\[[^\]]*\]\(data:application\/(?:protobuf|octet-stream);base64,[A-Za-z0-9+/=\s]+\)/gi,
+        () => stash(`<div class="media-card" style="color:var(--danger);">⚠️ Backend returned raw protobuf data instead of a playable video/audio file. Check your Render backend or retry.</div>`)
+      );
+      processed = processed.replace(
+        /(?<![="'(])(data:application\/(?:protobuf|octet-stream);base64,[A-Za-z0-9+/=]+)/gi,
+        () => stash(`<div class="media-card" style="color:var(--danger);">⚠️ Backend returned raw protobuf data instead of a playable video/audio file. Check your Render backend or retry.</div>`)
+      );
+
       // 1. Intercept Markdown-wrapped Video / Audio before escaping or regex breaks on huge base64
       processed = processed.replace(
         /!?\[[^\]]*\]\((data:video\/[^;]+;base64,[A-Za-z0-9+/=\s]+|https?:\/\/[^\s)]+\.(?:mp4|webm|mov)(?:\?[^\s)]*)?)\)/gi,
@@ -1244,7 +1254,7 @@
         (_, src) => stash(buildAudioCard(src.replace(/\s+/g, "")))
       );
 
-      // 2. Intercept bare raw base64 Video / Audio / Image strings
+      // 2. Intercept bare raw base64 Video / Audio strings
       processed = processed.replace(
         /(?<![="'(])(data:video\/(?:mp4|webm|quicktime|ogg);base64,[A-Za-z0-9+/=]+)/gi,
         (_, src) => stash(buildVideoCard(src))
@@ -1473,6 +1483,8 @@
           fullText.includes("data:image/") ||
           fullText.includes("data:video/") ||
           fullText.includes("data:audio/") ||
+          fullText.includes("data:application/protobuf") ||
+          fullText.includes("data:application/octet-stream") ||
           /<!DOCTYPE html|<html[\s>]/i.test(fullText) ||
           fullText.includes('{"events"')
         ) {
@@ -1504,6 +1516,7 @@
             .replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/g, "[image]")
             .replace(/data:video\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[video]")
             .replace(/data:audio\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[audio]")
+            .replace(/data:application\/(?:protobuf|octet-stream);base64,[A-Za-z0-9+/=]+/gi, "[raw data]")
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, 100);
@@ -1537,6 +1550,7 @@
               .replace(/!\[([^\]]*)\]\(data:image\/[^)]+\)/g, "[Generated image from previous turn]")
               .replace(/data:video\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[Generated video from previous turn]")
               .replace(/data:audio\/[^;\s]+;base64,[A-Za-z0-9+/=]+/gi, "[Generated audio from previous turn]")
+              .replace(/data:application\/(?:protobuf|octet-stream);base64,[A-Za-z0-9+/=]+/gi, "[Removed raw protobuf from previous turn]")
           };
         }
         const hasAttachments = Array.isArray(m.attachments) && m.attachments.length > 0;
